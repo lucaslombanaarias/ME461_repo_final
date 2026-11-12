@@ -71,16 +71,16 @@ This is a standard ME 461 repo (course code from `COECSL/ME461Fall26` merged in)
 ## Setup (each person, each PC)
 
 1. Accept the GitHub collaborator invite.
-2. Make the **same** root folder on every PC (CCS cares about absolute paths): `C:\lilliputtians`
+2. Make the **same** root folder on every PC: `C:\lucas16` (exact name; the CCS project has `C:/lucas16/ME461_repo_final/...` paths baked in, so any other location will not build)
 3. In that folder, open Terminal:
    ```
    git clone <this repo's URL>
    cd ME461_repo_final
    InitialGitMergeForME461Fall26.bat
    ```
-4. In CCS, open workspace `C:\lilliputtians\ME461_repo_final\workspace`.
+4. In CCS, open workspace `C:\lucas16\ME461_repo_final\workspace`.
 
-**One person only, once:** File → Import Projects → browse to `...\examples\cpu1\MiniGolf` → Finish. Commit and push `workspace/MiniGolf`. Everyone else just pulls and opens the workspace.
+**Already done:** `workspace/MiniGolf` is imported and committed. Do not import from `examples\cpu1\MiniGolf` again. After cloning, open the workspace above and, if MiniGolf does not show up, File → Import Projects → browse to `workspace\MiniGolf` (leave "copy into workspace" unchecked).
 
 ## Day-to-day
 
