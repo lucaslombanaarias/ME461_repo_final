@@ -2,6 +2,8 @@
 // FILE:   LAB6starter_main.c
 //
 // TITLE:  Lab6 Starter
+
+
 //#############################################################################
 
 // Included Files
@@ -67,6 +69,20 @@ float gyroy = 0;
 float gyroz = 0;
 
 int32_t SpibNumCalls = 0;
+
+//STATE MACHINE VARIABLES + FNs: --------------------
+typedef enum {
+	 SWEEP = 1,
+	 HOME = 2, 
+	 POSITION = 3,  
+} RobotState;
+
+RobotState curr_state = SWEEP; // GC: Start at initial state 
+runRobotSweep(void);
+runRobotHome(void);
+runRobotPosition(void);
+
+//---------------------------------------------
 
 
 
@@ -704,3 +720,16 @@ __interrupt void SPIB_isr(void) {
 
 }
 
+//G: lawnmower sweep 
+runRobotSweep(void) {
+
+}
+//G: recalibrate in corner 
+runRobotHome(void) {
+
+}
+
+//G: posiiton to hit ball
+runRobotPosition(void) {
+    
+}
