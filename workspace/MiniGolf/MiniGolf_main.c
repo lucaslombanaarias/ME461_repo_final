@@ -1,8 +1,4 @@
 //#############################################################################
-// FILE:   LAB6starter_main.c
-//
-// TITLE:  Lab6 Starter
-
 
 //#############################################################################
 
@@ -68,7 +64,114 @@ float gyrox = 0;
 float gyroy = 0;
 float gyroz = 0;
 
+//  : Ex 1) raw joystick ADC values
+int16_t adca0result;
+int16_t adca1result;
+int32_t adcacount;
+
 int32_t SpibNumCalls = 0;
+//  : Ex 1) joystick volts (xk) and filtered volts (yk)
+float xk0 = 0;
+float xk1 = 0;
+float xk0_array[22] = {0};
+float xk1_array[22] = {0};
+
+//---------------------------------------------
+//  : Ex 2) wheel angles (rad)
+float LeftWheel = 0;
+float RightWheel = 0;
+
+//  : Ex 2) rad per meter. Pushed the robot 0.5 m and read 5.70 rad
+float LW_RadperMeter = 5.70*2;
+float RW_RadperMeter = 5.70*2;
+//  : Ex 2) wheel distance (m)
+float LW_dist = 0;
+float RW_dist = 0;
+
+//  : motor commands, -10 to 10. Ex 3 set these to 5, Ex 4 PI sets them now
+float uLeft = 0.0;
+float uRight = 0.0;
+
+//  : Ex 3) position now (K), 4 ms ago (K_1), and speed (m/s)
+float PosLeft_K = 0;
+float PosLeft_K_1 = 0;
+float VLeftK = 0;
+
+float PosRight_K = 0;
+float PosRight_K_1 = 0;
+float VRightK = 0;
+
+//  : Ex 4) PI speed control
+float Vref = 0.25;  //target speed (m/s)
+float Kp = 3.0;
+float Ki = 5.0; //also tried 15 and 25
+float eLeftK = 0.0; //left error now
+float eLeftK_1 = 0.0; //left error 4 ms ago
+float ILeftK = 0.0; //left integral now
+float ILeftK_1 = 0.0; //left integral 4 ms ago
+float eRightK = 0.0; //same for the right wheel
+float eRightK_1 = 0.0;
+float IRightK = 0.0;
+float IRightK_1 = 0.0;
+
+//  : Ex 5) steering
+float turn = 0.0; //turn setpoint, + turns left
+float KPturn = 3.0; //turn gain
+float eTurn = 0.0; //turn error
+
+//  : Ex 6) values from Python (3 to 8 not used) and the pose sent back
+float printPY3 = 0;
+float printPY4 = 0;
+float printPY5 = 0;
+float printPY6 = 0;
+float printPY7 = 0;
+float printPY8 = 0;
+float x = 0;
+float y = 0;
+float bearing = 0;
+extern uint16_t NewPYData;
+extern float fromPYvalues[PYNUM_TOFROM_FLOATS];
+extern PYSendFloats_t DataToPython;
+extern char PYsenddata[PYNUM_TOFROM_FLOATS*4+2];
+extern uint16_t newLinuxCommands;
+extern float LinuxCommands[CMDNUM_FROM_FLOATS];
+
+//  : Ex 7) pose. Wr and Rwh are the starting values from the manual
+float Wr = 0.173; //robot width (m)
+float Rwh = 0.0593; //wheel radius (m)
+float LeftWheel_1 = 0.0; //wheel angles 4 ms ago (rad)
+float RightWheel_1 = 0.0;
+float omegaR = 0.0; //wheel speeds (rad/s)
+float omegaL = 0.0;
+float omegaAvg = 0.0;
+float xdot = 0.0; //robot speed in x and y (m/s)
+float ydot = 0.0;
+float xdot_1 = 0.0; //same, 4 ms ago
+float ydot_1 = 0.0;
+
+//  : Ex 8) wall following. Distances are in mm
+float KPright = 0.001; //right wall gain
+float KPfront = 0.0002; //front wall (left turn) gain
+float ref_right = 200.0; //distance to keep from the right wall
+float ref_front = 1400.0; //front distance the left turn aims for
+float threshold1 = 300.0; //front wall closer than this, start turning left
+float threshold2 = 700.0; //front wall farther than this, go back to right wall following
+
+float vel_right = 0.25; //speed while right wall following (m/s)
+float vfront = 0.25; //speed while turning left (m/s)
+float distright = 0.0; //right sensor reading
+float distfront = 0.0; //front sensor reading
+
+int16_t right_wall_follow = 0; //1 = follow right wall, 0 = turn left
+
+//  : our function predefinitions
+__interrupt void ADCA_ISR (void);
+void init_eQEPs(void);
+float readEncLeft(void);
+float readEncRight(void);
+void setEPWM2A(float controleffort);
+void setEPWM2B(float controleffort);
+//-----------------------------------------------------
 
 //STATE MACHINE VARIABLES + FNs: --------------------
 typedef enum {
@@ -81,10 +184,6 @@ RobotState curr_state = SWEEP; // GC: Start at initial state
 runRobotSweep(void);
 runRobotHome(void);
 runRobotPosition(void);
-
-//---------------------------------------------
-
-
 
 void main(void)
 {
@@ -284,6 +383,8 @@ void main(void)
     PieVectTable.SCIC_TX_INT = &TXCINT_data_sent;
     PieVectTable.SCID_TX_INT = &TXDINT_data_sent;
     PieVectTable.SPIB_RX_INT = &SPIB_isr;
+    PieVectTable.ADCA1_INT = &ADCA_ISR; //  : Ex 1) ADCA1 runs ADCA_ISR
+
 
     PieVectTable.EMIF_ERROR_INT = &SWI_isr;
 
@@ -308,7 +409,92 @@ void main(void)
     CpuTimer2Regs.TCR.all = 0x4000;
 
 	init_serialSCIA(&SerialA,115200);
+    init_eQEPs(); //  : Ex 2) encoder setup
     setupSpib();
+
+    //  : Ex 3) EPWM2 from Lab 3, 20 kHz PWM for the motors
+    // EPWM2A = right motor, EPWM2B = left motor. 50% duty = stopped
+    EPwm2Regs.TBPHS.bit.TBPHS = 0; //set the phase to zero
+    EPwm2Regs.TBCTL.bit.CTRMODE = 0; //count up mode
+    EPwm2Regs.TBCTL.bit.FREE_SOFT = 3; //free run, keeps going at breakpoints
+    EPwm2Regs.TBCTL.bit.PHSEN = 0; //disable phase loading
+    EPwm2Regs.TBCTL.bit.CLKDIV = 0; //clock divide by 1
+    EPwm2Regs.TBCTR = 0; //start the counter at 0
+    EPwm2Regs.TBPRD = 2500; //50MHz / 2500 = 20kHz
+    EPwm2Regs.CMPA.bit.CMPA = 0; // A: start at 0% duty
+    EPwm2Regs.CMPB.bit.CMPB = 0; // B: start at 0% duty
+    EPwm2Regs.AQCTLA.bit.CAU = 1; // A: clear pin at CMPA
+    EPwm2Regs.AQCTLB.bit.CBU = 1; // B: clear pin at CMPB
+    EPwm2Regs.AQCTLA.bit.ZRO = 2; // A: set pin at zero
+    EPwm2Regs.AQCTLB.bit.ZRO = 2; // B: set pin at zero
+
+    //  : Ex 1) EPWM5 from Lab 4, triggers ADCA every 1 ms
+    EALLOW;
+    EPwm5Regs.ETSEL.bit.SOCAEN = 0; // Disable SOC on A group
+    EPwm5Regs.TBCTL.bit.CTRMODE = 3; // freeze counter
+    EPwm5Regs.ETSEL.bit.SOCASEL = 2; // Select Event when counter equal to PRD
+    EPwm5Regs.ETPS.bit.SOCAPRD = 1; // Generate pulse on 1st event (“pulse” is the same as “trigger”)
+    EPwm5Regs.TBCTR = 0x0; // Clear counter
+    EPwm5Regs.TBPHS.bit.TBPHS = 0x0000; // Phase is 0
+    EPwm5Regs.TBCTL.bit.PHSEN = 0; // Disable phase loading
+    EPwm5Regs.TBCTL.bit.CLKDIV = 0; // divide by 1 50Mhz Clock
+    EPwm5Regs.TBPRD = 50000; // 1 ms period (50MHz / 50000 = 1kHz)
+    // Notice here that we are not setting CMPA or CMPB because we are not using the PWM signal
+    EPwm5Regs.ETSEL.bit.SOCAEN = 1; //enable SOCA
+    EPwm5Regs.TBCTL.bit.CTRMODE = 0; //unfreeze, and enter up count mode
+    EDIS;
+    //end of EPWM5 setup
+
+
+    //Ex 1) ADC setup from Lab 4
+    EALLOW;
+    //write configurations for all ADCs ADCA, ADCB, ADCC, ADCD
+    AdcaRegs.ADCCTL2.bit.PRESCALE = 6; //set ADCCLK divider to /4
+    AdcbRegs.ADCCTL2.bit.PRESCALE = 6; //set ADCCLK divider to /4
+    AdccRegs.ADCCTL2.bit.PRESCALE = 6; //set ADCCLK divider to /4
+    AdcdRegs.ADCCTL2.bit.PRESCALE = 6; //set ADCCLK divider to /4
+    AdcSetMode(ADC_ADCA, ADC_RESOLUTION_12BIT, ADC_SIGNALMODE_SINGLE); //read calibration settings
+    AdcSetMode(ADC_ADCB, ADC_RESOLUTION_12BIT, ADC_SIGNALMODE_SINGLE); //read calibration settings
+    AdcSetMode(ADC_ADCC, ADC_RESOLUTION_12BIT, ADC_SIGNALMODE_SINGLE); //read calibration settings
+    AdcSetMode(ADC_ADCD, ADC_RESOLUTION_12BIT, ADC_SIGNALMODE_SINGLE); //read calibration settings
+    //Set pulse positions to late
+    AdcaRegs.ADCCTL1.bit.INTPULSEPOS = 1;
+    AdcbRegs.ADCCTL1.bit.INTPULSEPOS = 1;
+    AdccRegs.ADCCTL1.bit.INTPULSEPOS = 1;
+    AdcdRegs.ADCCTL1.bit.INTPULSEPOS = 1;
+    //power up the ADCs
+    AdcaRegs.ADCCTL1.bit.ADCPWDNZ = 1;
+    AdcbRegs.ADCCTL1.bit.ADCPWDNZ = 1;
+    AdccRegs.ADCCTL1.bit.ADCPWDNZ = 1;
+    AdcdRegs.ADCCTL1.bit.ADCPWDNZ = 1;
+    //delay for 1ms to allow ADC time to power up
+    DELAY_US(1000);
+    //Select the channels to convert and end of conversion flag
+    //  : Ex 1) ADCA reads the joystick. SOC0 = A2 (X), SOC1 = A3 (Y), both triggered by EPWM5
+    AdcaRegs.ADCSOC0CTL.bit.CHSEL = 2; //SOC0 converts ADCINA2 (joystick X)
+    AdcaRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
+    AdcaRegs.ADCSOC0CTL.bit.TRIGSEL = 0x0D;// EPWM5 ADCSOCA (13 = 0x0D) triggers SOC0
+    AdcaRegs.ADCSOC1CTL.bit.CHSEL = 3; //SOC1 converts ADCINA3 (joystick Y)
+    AdcaRegs.ADCSOC1CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
+    AdcaRegs.ADCSOC1CTL.bit.TRIGSEL =  0x0D;// EPWM5 ADCSOCA triggers SOC1
+    AdcaRegs.ADCINTSEL1N2.bit.INT1SEL = 1; //SOC1 is last, so ADCA1 fires after both are done
+    AdcaRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
+    AdcaRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
+
+    //  : ADCB microphone from Lab 4. Not used in Lab 6 (EPWM7 is not set up)
+    AdcbRegs.ADCSOC0CTL.bit.CHSEL = 4; //SOC0 converts ADCINB4 (microphone)
+    AdcbRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
+    AdcbRegs.ADCSOC0CTL.bit.TRIGSEL = 0x11; // EPWM7 ADCSOCA (17 = 0x11) triggers SOC0
+    AdcbRegs.ADCINTSEL1N2.bit.INT1SEL = 0; //SOC0 sets the ADCB1 flag
+    AdcbRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
+    AdcbRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
+    EDIS;
+
+    //end of ADC setup
+
+    //  : Ex 3) GPIO2 = EPWM2A, GPIO3 = EPWM2B (mux index 1)
+    GPIO_SetupPinMux(2, GPIO_MUX_CPU1, 1);
+    GPIO_SetupPinMux(3, GPIO_MUX_CPU1, 1);
 	
     // Enable CPU int1 which is connected to CPU-Timer 0, CPU int13
     // which is connected to CPU-Timer 1, and CPU int 14, which is connected
@@ -330,6 +516,10 @@ void main(void)
     PieCtrlRegs.PIEIER9.bit.INTx7 = 1;
     // Enable the CAN interrupt signal
     CanbRegs.CAN_GLB_INT_EN.bit.GLBINT0_EN = 1;
+
+    //  : Ex 1) enable ADCA1 in the PIE (group 1, interrupt 1)
+    PieCtrlRegs.PIEIER1.bit.INTx1 = 1;
+
 	
 	init_serialSCIC(&SerialC,115200);
 	init_serialSCID(&SerialD,115200);
@@ -347,34 +537,25 @@ void main(void)
 			// serial_printf(&SerialA,"a:%.3f,%.3f,%.3f  g:%.3f,%.3f,%.3f\r\n",accelx,accely,accelz,gyrox,gyroy,gyroz);
 			// serial_printf(&SerialA,"D1 %ld D2 %ld",dis_1,dis_3);
             // serial_printf(&SerialA," St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3);
+			//serial_printf(&SerialA,"a:%.3f,%.3f,%.3f  g:%.3f,%.3f,%.3f\r\n",accelx,accely,accelz,gyrox,gyroy,gyroz);
+			//serial_printf(&SerialA,"D1 %ld D2 %ld",dis_1,dis_3);
+            //serial_printf(&SerialA,"St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3); //  : Ex 1) CAN sensor status, 0 = good
+			//serial_printf(&SerialA,"JoyX %.2f JoyY %.2f\r\n",yk0,yk1); //  : Ex 1) filtered joystick (V)
+
+            //serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel); //  : Ex 2) one wheel turn should read 2pi
+            //serial_printf(&SerialA,"LW Dist %.2f RW Dist %.2f\r\n",LW_dist,RW_dist); //  : Ex 2) wheel distance (m)
+            serial_printf(&SerialA,"vRef %.2f uL %.2f uR %.2f vL %.2f vR %.2f\r\n",Vref, uLeft, uRight, VLeftK, VRightK); //  : Ex 4) target speed, motor commands and wheel speeds (m/s)
 
             UARTPrint = 0;
         }
     }
 }
 
-
-// SWI_isr,  Using this interrupt as a Software started interrupt
-__interrupt void SWI_isr(void) {
-
-    // These three lines of code allow SWI_isr, to be interrupted by other interrupt functions
-	// making it lower priority than all other Hardware interrupts.  
-	PieCtrlRegs.PIEACK.all = PIEACK_GROUP12;
-    asm("       NOP");                    // Wait one cycle
-    EINT;                                 // Clear INTM to enable interrupts
-	
-    // Insert SWI ISR Code here.......
-	
-    numSWIcalls++;
-    
-    DINT;
-
-}
-
 // cpu_timer0_isr - CPU Timer0 ISR
 __interrupt void cpu_timer0_isr(void)
 {
     numTimer0calls++;
+    //  : Ex 1) the IMU read moved from here to ADCA_ISR
 
 //    if ((numTimer0calls%50) == 0) {
 //        PieCtrlRegs.PIEIFR12.bit.INTx9 = 1;  // Manually cause the interrupt for the SWI
@@ -388,28 +569,6 @@ __interrupt void cpu_timer0_isr(void)
         }
     }
 	
-	
-    //Clear GPIO9 Low to act as a Slave Select. Right now, just to scope. Later to select DAN28027 chip
-    //GpioDataRegs.GPACLEAR.bit.GPIO9 = 1;
-    //    SpibRegs.SPIFFRX.bit.RXFFIL = 2; // Issue the SPIB_RX_INT when two values are in the RX FIFO
-    //    SpibRegs.SPITXBUF = 0x4A3B; // 0x4A3B and 0xB517 have no special meaning. Wanted to send
-    //    SpibRegs.SPITXBUF = 0xB517; // something so you can see the pattern on the Oscilloscope
-    //    SpibRegs.SPIFFRX.bit.RXFFIL = 3; // Issue the SPIB_RX_INT when two values are in the RX FIFO
-    //    SpibRegs.SPITXBUF = 0xDA;
-    //    SpibRegs.SPITXBUF = 500; // PWM value
-    //    SpibRegs.SPITXBUF = 2200; // PWM Value
-    GpioDataRegs.GPCCLEAR.bit.GPIO66 = 1;
-    SpibRegs.SPIFFRX.bit.RXFFIL = 8;
-    SpibRegs.SPITXBUF = 0xBA00;
-    SpibRegs.SPITXBUF = 0x0000;
-    SpibRegs.SPITXBUF = 0x0000;
-    SpibRegs.SPITXBUF = 0x0000;
-    SpibRegs.SPITXBUF = 0x0000;
-    SpibRegs.SPITXBUF = 0x0000;
-    SpibRegs.SPITXBUF = 0x0000;
-    SpibRegs.SPITXBUF = 0x0000;
-
-
     //if ((numTimer0calls%50) == 0) {
 	//	// Blink LaunchPad Red LED
 	//	GpioDataRegs.GPBTOGGLE.bit.GPIO34 = 1;
@@ -672,6 +831,94 @@ void setupSpib(void) //Call this function in main() somewhere after the DINT; li
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP6;
 }
 
+
+void init_eQEPs(void) {
+    // setup eQEP1 pins for input
+    EALLOW;
+    //Disable internal pull-up for the selected output pins for reduced power consumption
+    GpioCtrlRegs.GPAPUD.bit.GPIO20 = 1; // Disable pull-up on GPIO20 (EQEP1A)
+    GpioCtrlRegs.GPAPUD.bit.GPIO21 = 1; // Disable pull-up on GPIO21 (EQEP1B)
+    GpioCtrlRegs.GPAQSEL2.bit.GPIO20 = 2; // Qual every 6 samples
+    GpioCtrlRegs.GPAQSEL2.bit.GPIO21 = 2; // Qual every 6 samples
+    EDIS;
+    // This specifies which of the possible GPIO pins will be EQEP1 functional pins.
+    // Comment out other unwanted lines.
+    GPIO_SetupPinMux(20, GPIO_MUX_CPU1, 1);
+    GPIO_SetupPinMux(21, GPIO_MUX_CPU1, 1);
+    EQep1Regs.QEPCTL.bit.QPEN = 0; // make sure eqep in reset
+    EQep1Regs.QDECCTL.bit.QSRC = 0; // Quadrature count mode
+    EQep1Regs.QPOSCTL.all = 0x0; // Disable eQep Position Compare
+    EQep1Regs.QCAPCTL.all = 0x0; // Disable eQep Capture
+    EQep1Regs.QEINT.all = 0x0; // Disable all eQep interrupts
+    EQep1Regs.QPOSMAX = 0xFFFFFFFF; // use full range of the 32 bit count
+    EQep1Regs.QEPCTL.bit.FREE_SOFT = 2; // EQep uneffected by emulation suspend in Code Composer
+    EQep1Regs.QPOSCNT = 0;
+    EQep1Regs.QEPCTL.bit.QPEN = 1; // Enable EQep
+    // setup QEP2 pins for input
+    EALLOW;
+    //Disable internal pull-up for the selected output pinsfor reduced power consumption
+    GpioCtrlRegs.GPBPUD.bit.GPIO54 = 1; // Disable pull-up on GPIO54 (EQEP2A)
+    GpioCtrlRegs.GPBPUD.bit.GPIO55 = 1; // Disable pull-up on GPIO55 (EQEP2B)
+    GpioCtrlRegs.GPBQSEL2.bit.GPIO54 = 2; // Qual every 6 samples
+    GpioCtrlRegs.GPBQSEL2.bit.GPIO55 = 2; // Qual every 6 samples
+    EDIS;
+    GPIO_SetupPinMux(54, GPIO_MUX_CPU1, 5); // set GPIO54 and eQep2A
+    GPIO_SetupPinMux(55, GPIO_MUX_CPU1, 5); // set GPIO54 and eQep2B
+    EQep2Regs.QEPCTL.bit.QPEN = 0; // make sure qep reset
+    EQep2Regs.QDECCTL.bit.QSRC = 0; // Quadrature count mode
+    EQep2Regs.QPOSCTL.all = 0x0; // Disable eQep Position Compare
+    EQep2Regs.QCAPCTL.all = 0x0; // Disable eQep Capture
+    EQep2Regs.QEINT.all = 0x0; // Disable all eQep interrupts
+    EQep2Regs.QPOSMAX = 0xFFFFFFFF; // use full range of the 32 bit count.
+    EQep2Regs.QEPCTL.bit.FREE_SOFT = 2; // EQep uneffected by emulation suspend
+    EQep2Regs.QPOSCNT = 0;
+    EQep2Regs.QEPCTL.bit.QPEN = 1; // Enable EQep
+    }
+
+     : Ex 1) runs every 1 ms after both joystick conversions finish
+__interrupt void ADCA_ISR (void) {
+    adca0result = AdcaResultRegs.ADCRESULT0;
+    adca1result = AdcaResultRegs.ADCRESULT1;
+    //  : joystick X (A2) and Y (A3) to volts, 0 to 3 V
+    xk0 = adca0result* (3.0/4096.0);
+    xk1 = adca1result* (3.0/4096.0);
+
+    //  : newest sample goes in index 0
+    xk0_array[0] = xk0;
+    xk1_array[0] = xk1;
+
+    //  : filter both axes
+    yk0 = 0;
+    yk1 = 0;
+    for (int i =0; i<=21;i++){
+        yk0 += b[i]*xk0_array[i];
+        yk1 += b[i]*xk1_array[i];
+    }
+
+    //  : shift old samples back one spot
+    for (int i =21; i>0;i--){
+        xk0_array[i] = xk0_array[i-1];
+        xk1_array[i] = xk1_array[i-1];
+    }
+
+    //  : Ex 1) start the IMU read (moved here from Timer0)
+    GpioDataRegs.GPCCLEAR.bit.GPIO66 = 1; // MPU-9250 slave select low
+    SpibRegs.SPIFFRX.bit.RXFFIL = 8; // SPIB_isr runs after 8 words come back
+    SpibRegs.SPITXBUF = 0xBA00; // read starting at 0x3A (accel, temp, gyro)
+    SpibRegs.SPITXBUF = 0x0000;
+    SpibRegs.SPITXBUF = 0x0000;
+    SpibRegs.SPITXBUF = 0x0000;
+    SpibRegs.SPITXBUF = 0x0000;
+    SpibRegs.SPITXBUF = 0x0000;
+    SpibRegs.SPITXBUF = 0x0000;
+    SpibRegs.SPITXBUF = 0x0000;
+
+    AdcaRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //clear interrupt flag
+    PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
+}
+
+//------------------------------------------------------------------------------------------------
+
 int16_t spivalue1 = 0;
 int16_t spivalue2 = 0;
 int16_t spivalue3 = 0;
@@ -686,11 +933,11 @@ __interrupt void SPIB_isr(void) {
     gyroy_raw = SpibRegs.SPIRXBUF;
     gyroz_raw = SpibRegs.SPIRXBUF;
 
-    accelx = accelx_raw*(4.0/32767.0);
+    accelx = accelx_raw*(4.0/32767.0); // units: g
     accely = accely_raw*(4.0/32767.0);
     accelz = accelz_raw*(4.0/32767.0);
 
-    gyrox = gyrox_raw*(250.0/32767.0);
+    gyrox = gyrox_raw*(250.0/32767.0); //units: degress/second
     gyroy = gyroy_raw*(250.0/32767.0);
     gyroz = gyroz_raw*(250.0/32767.0);
 
@@ -720,35 +967,249 @@ __interrupt void SPIB_isr(void) {
 
 }
 
-ballSensed = FALSE;
-holeSensed = FALSE; 
 
-hole_x = 0; 
-hole_y = 0; 
+//-----------------
 
-ball_x = 0;
-ball_y = 0; 
+//Toggle between turning left and right in sweep  
+// SWI_isr,  Using this interrupt as a Software started interrupt
+__interrupt void SWI_isr(void) {
+    // These three lines of code allow SWI_isr, to be interrupted by other interrupt functions
+    // making it lower priority than all other Hardware interrupts.  
+    PieCtrlRegs.PIEACK.all = PIEACK_GROUP12;
+    asm("       NOP");                    // Wait one cycle
+    EINT;                                 // Clear INTM to enable interrupts
+    //  : Ex 2) wheel angles (rad) and distances (m)
+    LeftWheel = readEncLeft();
+    RightWheel = readEncRight();
+    //init state : SWEEP 
+
+    switch (curr_state) {
+        case SWEEP:
+            runRobotSweep(); 
+            break;        
+        case HOME:
+            runRobotHome(); 
+            break;  
+        case POSITION:
+            runRobotPosition(); 
+            break;  
+    }
+ 
+    LW_dist = LeftWheel/LW_RadperMeter;
+    RW_dist = RightWheel/RW_RadperMeter;
+
+    //  : Ex 3) speed (m/s) = change in position / 4 ms
+    PosLeft_K = LW_dist;
+    PosRight_K = RW_dist;
+    VLeftK = (PosLeft_K - PosLeft_K_1)/0.004;
+    VRightK = (PosRight_K - PosRight_K_1)/0.004;
+
+
+    //  : Ex 8) bad sensor reading = max distance
+    if (measure_status_1 == 0) {
+        distright = dis_1;
+    } else {
+        distright = 1400; // set to max reading if error
+    }
+    if (measure_status_3 == 0) {
+        distfront = dis_3;
+    } else {
+        distfront = 1400; // set to max reading if error
+    }
+
+    //  : Ex 8) wall following, sets turn and Vref before the PI runs
+    if (right_wall_follow == 1) {
+        turn = KPright*(ref_right - distright); //P control on the right wall distance
+        Vref = vel_right;
+        if (distfront < threshold1) right_wall_follow = 0; //front wall near, turn left
+    } else {
+        turn = KPfront*(ref_front - distfront); //P control on the front distance, turns left
+        Vref = vfront;
+        if (distfront > threshold2) right_wall_follow = 1; //front clear, back to right wall
+    }
+
+    //  : Ex 5) turn error
+    eTurn = turn + (VLeftK - VRightK);
+
+    //  : Ex 4) PI left wheel. Integral uses the trapezoid rule
+    //eLeftK = Vref - VLeftK; //Ex 4 only, before steering
+    eLeftK = Vref - VLeftK - KPturn*eTurn; //Ex 5) add steering
+    ILeftK = ILeftK_1 + 0.004*(eLeftK+eLeftK_1)/2;
+    uLeft = Kp*eLeftK + Ki*ILeftK;
+    //  : Ex 4) PI right wheel
+    //eRightK = Vref - VRightK; //Ex 4 only, before steering
+    eRightK = Vref - VRightK + KPturn*eTurn; //Ex 5) add steering
+    IRightK = IRightK_1 + 0.004*(eRightK+eRightK_1)/2;
+    uRight = Kp*eRightK + Ki*IRightK;
+
+    //  : Ex 4) anti-windup. If saturated, shrink the integral instead of growing it
+    if (uLeft > 10 || uLeft < -10) ILeftK = ILeftK_1*0.95;
+    if (uRight > 10 || uRight < -10) IRightK = IRightK_1*0.95;
+
+    //  : Ex 3) send the motor commands
+    setEPWM2A(uRight);
+    setEPWM2B(uLeft);
+
+    //  : Ex 3) save positions for next time. They start at 0 like the encoders
+    PosLeft_K_1 = PosLeft_K;
+    PosRight_K_1 = PosRight_K;
+
+    //  : Ex 4) save previous values
+    eLeftK_1 = eLeftK;
+    eRightK_1 = eRightK;
+    ILeftK_1 = ILeftK;
+    IRightK_1 = IRightK;
+
+    //  : Ex 6) get Vref and turn from Python. Ex 8 overwrites them while it runs
+    if (NewPYData == 1) {
+        NewPYData = 0;
+        Vref = fromPYvalues[0];
+        turn = fromPYvalues[1];
+        printPY3 = fromPYvalues[2];
+        printPY4 = fromPYvalues[3];
+        printPY5 = fromPYvalues[4];
+        printPY6 = fromPYvalues[5];
+        printPY7 = fromPYvalues[6];
+        printPY8 = fromPYvalues[7];
+    }
+    //  : Ex 6) send the pose to Python every 52 ms. Values 3 to 7 are just test numbers
+    if((numSWIcalls%13) == 0) { // 4*13 = 52ms
+        DataToPython.floatData[0] = x;
+        DataToPython.floatData[1] = y;
+        DataToPython.floatData[2] = bearing;
+        DataToPython.floatData[3] = 2.0*((float)numTimer0calls)*.001; // Next 5 are up to you.
+        DataToPython.floatData[4] = 3.0*((float)numTimer0calls)*.001; // Here I am just sending
+        DataToPython.floatData[5] = (float)numTimer0calls; // something to check
+        DataToPython.floatData[6] = (float)numTimer0calls*4.0;
+        DataToPython.floatData[7] = (float)numTimer0calls*5.0;
+        PYsenddata[0] = '*'; // header for PYdata
+        PYsenddata[1] = '$';
+        for (int i=0;i<PYNUM_TOFROM_FLOATS*4;i++) {
+            if (i%2==0) {
+                PYsenddata[i+2] = DataToPython.rawData[i/2] & 0xFF;
+            } else {
+                PYsenddata[i+2] = (DataToPython.rawData[i/2]>>8) & 0xFF;
+            }
+        }
+        serial_sendSCID(&SerialD, PYsenddata, 4*PYNUM_TOFROM_FLOATS + 2);
+    }
+    
+    //  : Ex 7) pose (x, y, bearing)
+    omegaL = (LeftWheel - LeftWheel_1)/0.004; //wheel speeds (rad/s)
+    omegaR = (RightWheel - RightWheel_1)/0.004;
+    omegaAvg = 0.5*(omegaR + omegaL);
+
+    bearing = (Rwh/Wr)*(RightWheel - LeftWheel); //rad
+    xdot = Rwh*omegaAvg*cos(bearing); //m/s
+    ydot = Rwh*omegaAvg*sin(bearing);
+    x = x + 0.004*(xdot + xdot_1)/2.0; //trapezoid rule, m
+    y = y + 0.004*(ydot + ydot_1)/2.0;
+
+    //  : Ex 7) save values for next time
+    LeftWheel_1 = LeftWheel;
+    RightWheel_1 = RightWheel;
+    xdot_1 = xdot;
+    ydot_1 = ydot;
+
+    numSWIcalls++;
+
+    DINT;
+
+}
+
+float hole_x = 0; 
+float hole_y = 0; 
+
+float ball_x = 0;
+float ball_y = 0; 
+
+bool turnLeft = TRUE; 
+
+int numSensed = 0; 
+bool toBeFound = false;
 //G: lawnmower sweep ------------------------------
 runRobotSweep(void) {
-    //if ball is in front of us, move to not hit it (during sweep)
-    //while driving 
-        //if see wall in front (wallDistFront < VALUE), turn 180 
-        // have some flag for LEFTTURN vs RIGHT TURN (alternates @ each wall)
-        if (ballSensed && holeSensed) {
-            curr_state = 2; //change state to HOME; 
+    //assume OpenMV sends us 0s until it sends us a valid location (lets assume this is a float?) (x, z) 
+        // ask in OHs abt what hte output is 
+        //OpenMV logic needs to increment numSensed and set toBeFound == TRUE;  #TODO -- @ Nick
+    while (numSensed < 2) {
+        if (numSensed > 0 && toBeFound == true) { //stop, turn until centered, calculate that position
+            toBeFound = false; 
+        } 
+        //else
+            //drive forward until dist < threshold
+        if (dist < threshold) {
+            if (turnLeft) {
+                //turn 180 left move #TODO
+            } else {
+                //turn 180 right move #TODO
+            }
         }
-    //} 
+        //drive forward 
+    }
+   curr_state = 2; //change state to HOME; 
 }
 
 //G: recalibrate in corner ------------------------------
 runRobotHome(void) {
     //avoid ball here 
-    // 
-    curr_state = 2; //change state to HOME; 
+    //Get to home position (0,0) 
+    //optional: IF drift is terrible, run recalibration in bottom right corner (would have to clear any offsets obtained)
+                        // set (x = width/2, y = 0 )
+                        //backtrack to (0,0) position 
+    curr_state = 3; //change state to Position; 
 }
 
 //G: posiiton to hit ball ------------------------------
 runRobotPosition(void) {
+    //do math to calculate the line between hole and ball 
+    //calculate position behind the ball 
+    //go to that position
+    //pi controller to achieve angle of ball in the center of the robot's camera
+    //push
     
-    //update state..? 
+    //update state..? to be dead 
+}
+
+float readEncLeft(void) {
+    int32_t raw = 0;
+    uint32_t QEP_maxvalue = 0xFFFFFFFFU; //4294967295U
+    raw = EQep1Regs.QPOSCNT;
+    if (raw >= QEP_maxvalue/2) raw -= QEP_maxvalue; // I don't think this is needed and never true
+    //  : Ex 2) 100 slits x 4 x 30:1 gears = 12000 counts per wheel turn.
+    // Negative so forward reads positive
+    return (raw*(-TWOPI/12000));
+}
+float readEncRight(void) {
+    int32_t raw = 0;
+    uint32_t QEP_maxvalue = 0xFFFFFFFFU; //4294967295U -1 32bit signed int
+    raw = EQep2Regs.QPOSCNT;
+    if (raw >= QEP_maxvalue/2) raw -= QEP_maxvalue; // I don't think this is needed and never true
+    //  : Ex 2) 12000 counts per wheel turn, so 2pi/12000 rad per count
+    return (raw*(TWOPI/12000));
+}
+
+
+//  : Ex 3) from Lab 3. Command -10 to 10 -> 0 to 100% duty. EPWM2A = right motor
+void setEPWM2A(float controleffort) {
+    //saturate control effort to -10..10
+    if (controleffort < -10.0) controleffort = -10.0;
+    else if (controleffort > 10.0) controleffort = 10.0;
+
+    //linearly scale -10..10 to 0..1 duty cycle
+    float duty = (controleffort / 10.0) * 0.50 + 0.50;
+
+    EPwm2Regs.CMPA.bit.CMPA = duty*EPwm2Regs.TBPRD; //set duty cycle (float to int truncates)
+}
+//  : Ex 3) same for the left motor (EPWM2B)
+void setEPWM2B(float controleffort) {
+    controleffort = -controleffort; //flip sign so positive is forward on both motors
+    //saturate control effort to -10..10
+    if (controleffort < -10.0) controleffort = -10.0;
+    else if (controleffort > 10.0) controleffort = 10.0;
+
+    //linearly scale -10..10 to 0..1 duty cycle
+    float duty = (controleffort / 10.0) * 0.50 + 0.50;
+
+    EPwm2Regs.CMPB.bit.CMPB = duty*EPwm2Regs.TBPRD; //set duty cycle (float to int truncates)
 }
