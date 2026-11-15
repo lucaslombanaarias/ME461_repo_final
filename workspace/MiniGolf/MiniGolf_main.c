@@ -298,9 +298,9 @@ void main(void)
 
     // Configure CPU-Timer 0, 1, and 2 to interrupt every given period:
     // 200MHz CPU Freq,                       Period (in uSeconds)
-    ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 1000);
-    ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 20000);
-    ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 40000);
+    ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 1000);      // DISTANCE SENSING TIMER
+    ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 20000);     // CAMERA SENSING TIMER  
+    ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 40000);     // Not in use atm 
 
     // Enable CpuTimer Interrupt bit TIE
     CpuTimer0Regs.TCR.all = 0x4000;
@@ -344,9 +344,9 @@ void main(void)
     {
         if (UARTPrint == 1 ) {
 			//serial_printf(&SerialA,"Num Timer2:%ld Num SerialRX: %ld\r\n",numTimer2calls,numRXA);
-			serial_printf(&SerialA,"a:%.3f,%.3f,%.3f  g:%.3f,%.3f,%.3f\r\n",accelx,accely,accelz,gyrox,gyroy,gyroz);
-			serial_printf(&SerialA,"D1 %ld D2 %ld",dis_1,dis_3);
-            serial_printf(&SerialA," St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3);
+			// serial_printf(&SerialA,"a:%.3f,%.3f,%.3f  g:%.3f,%.3f,%.3f\r\n",accelx,accely,accelz,gyrox,gyroy,gyroz);
+			// serial_printf(&SerialA,"D1 %ld D2 %ld",dis_1,dis_3);
+            // serial_printf(&SerialA," St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3);
 
             UARTPrint = 0;
         }
@@ -720,16 +720,35 @@ __interrupt void SPIB_isr(void) {
 
 }
 
-//G: lawnmower sweep 
+ballSensed = FALSE;
+holeSensed = FALSE; 
+
+hole_x = 0; 
+hole_y = 0; 
+
+ball_x = 0;
+ball_y = 0; 
+//G: lawnmower sweep ------------------------------
 runRobotSweep(void) {
-
+    //if ball is in front of us, move to not hit it (during sweep)
+    //while driving 
+        //if see wall in front (wallDistFront < VALUE), turn 180 
+        // have some flag for LEFTTURN vs RIGHT TURN (alternates @ each wall)
+        if (ballSensed && holeSensed) {
+            curr_state = 2; //change state to HOME; 
+        }
+    //} 
 }
-//G: recalibrate in corner 
+
+//G: recalibrate in corner ------------------------------
 runRobotHome(void) {
-
+    //avoid ball here 
+    // 
+    curr_state = 2; //change state to HOME; 
 }
 
-//G: posiiton to hit ball
+//G: posiiton to hit ball ------------------------------
 runRobotPosition(void) {
     
+    //update state..? 
 }
