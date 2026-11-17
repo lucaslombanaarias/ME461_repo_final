@@ -1129,9 +1129,43 @@ int numSensed = 0;
 bool toBeFound = false;
 //G: lawnmower sweep ------------------------------
 runRobotSweep(void) {
-    //assume OpenMV sends us 0s until it sends us a valid location (lets assume this is a float?) (x, z) 
-        // ask in OHs abt what hte output is 
-        //OpenMV logic needs to increment numSensed and set toBeFound == TRUE;  #TODO -- @ Nick
+    //IF COLOR ONE SENSED, recieve (Area, X, Y), (Area, X, Y), (Area, X, Y)
+                //ASSUME: (Area, X, Y), 000 , 000
+    //Threshold 1 = GREEN = Ball
+    if (NewCAMDataThreshold1 == 1) { //THIS CHECKS COLOR 1
+        NewCAMDataThreshold1 = 0;
+        numSensed++; 
+        toBeFound == TRUE; 
+        fromCAMvaluesThreshold1[0] = DataFromCameraThreshold1.floatData[0];
+        fromCAMvaluesThreshold1[1] = DataFromCameraThreshold1.floatData[1];
+        fromCAMvaluesThreshold1[2] = DataFromCameraThreshold1.floatData[2];
+        fromCAMvaluesThreshold1[3] = DataFromCameraThreshold1.floatData[3];
+        fromCAMvaluesThreshold1[4] = DataFromCameraThreshold1.floatData[4];
+        fromCAMvaluesThreshold1[5] = DataFromCameraThreshold1.floatData[5];
+        fromCAMvaluesThreshold1[6] = DataFromCameraThreshold1.floatData[6];
+        fromCAMvaluesThreshold1[7] = DataFromCameraThreshold1.floatData[7];
+        fromCAMvaluesThreshold1[8] = DataFromCameraThreshold1.floatData[8];
+    }
+
+     //Threshold 2 = RED = HOLE
+    //IF COLOR TWO SENSED, recieve (Area, X, Y), (Area, X, Y), (Area, X, Y)
+    if (NewCAMDataThreshold2 == 1) { // THIS CHECKS COLOR 2
+        NewCAMDataThreshold2 = 0;
+        numSensed++;
+        toBeFound == TRUE; 
+        fromCAMvaluesThreshold2[0] = DataFromCameraThreshold2.floatData[0];
+        fromCAMvaluesThreshold2[1] = DataFromCameraThreshold2.floatData[1];
+        fromCAMvaluesThreshold2[2] = DataFromCameraThreshold2.floatData[2];
+        fromCAMvaluesThreshold2[3] = DataFromCameraThreshold2.floatData[3];
+        fromCAMvaluesThreshold2[4] = DataFromCameraThreshold2.floatData[4];
+        fromCAMvaluesThreshold2[5] = DataFromCameraThreshold2.floatData[5];
+        fromCAMvaluesThreshold2[6] = DataFromCameraThreshold2.floatData[6];
+        fromCAMvaluesThreshold2[7] = DataFromCameraThreshold2.floatData[7];
+        fromCAMvaluesThreshold2[8] = DataFromCameraThreshold2.floatData[8];
+    }
+    //Assume wall is in fromCam
+
+    //we get row, column, area of the blob (two floats)
     while (numSensed < 2) {
         if (numSensed > 0 && toBeFound == true) { //stop, turn until centered, calculate that position
             toBeFound = false; 

@@ -661,6 +661,7 @@ __interrupt void RXAINT_recv_ready(void)
 }
 
 //for SerialB
+//This is recieve ready
 #ifdef _FLASH
 #pragma CODE_SECTION(RXBINT_recv_ready, ".TI.ramfunc");
 #endif
@@ -675,10 +676,10 @@ __interrupt void RXBINT_recv_ready(void)
         ScibRegs.SCIFFRX.bit.RXFIFORESET = 0;
         ScibRegs.SCIFFRX.bit.RXFIFORESET = 1;
     } else {
-        RXBdata = RXBdata & 0x00FF;
+        RXBdata = RXBdata & 0x00FF; //data goes in
         if (COMB_state == 0) {
 
-            if (RXBdata == '*') {
+            if (RXBdata == '*') { //openMV sends ** for first color, then *!  
                 COMB_state = 1; 
             } else {
                 COMB_state = 0;
@@ -705,7 +706,7 @@ __interrupt void RXBINT_recv_ready(void)
             if (received_CAM_countThreshold1 >= 4*CAMNUM_FROM_FLOATS) {
                 received_CAM_countThreshold1 = 0;
                 COMB_state = 0;
-                fromCAMvaluesThreshold1[0] = DataFromCameraThreshold1.floatData[0];
+                fromCAMvaluesThreshold1[0] = DataFromCameraThreshold1.floatData[0]; //orange 
                 fromCAMvaluesThreshold1[1] = DataFromCameraThreshold1.floatData[1];
                 fromCAMvaluesThreshold1[2] = DataFromCameraThreshold1.floatData[2];
                 fromCAMvaluesThreshold1[3] = DataFromCameraThreshold1.floatData[3];
@@ -726,7 +727,7 @@ __interrupt void RXBINT_recv_ready(void)
             if (received_CAM_countThreshold2 >= 4*CAMNUM_FROM_FLOATS) {
                 received_CAM_countThreshold2 = 0;
                 COMB_state = 0;
-                fromCAMvaluesThreshold2[0] = DataFromCameraThreshold2.floatData[0];
+                fromCAMvaluesThreshold2[0] = DataFromCameraThreshold2.floatData[0]; //purple 
                 fromCAMvaluesThreshold2[1] = DataFromCameraThreshold2.floatData[1];
                 fromCAMvaluesThreshold2[2] = DataFromCameraThreshold2.floatData[2];
                 fromCAMvaluesThreshold2[3] = DataFromCameraThreshold2.floatData[3];
@@ -737,8 +738,7 @@ __interrupt void RXBINT_recv_ready(void)
                 fromCAMvaluesThreshold2[8] = DataFromCameraThreshold2.floatData[8];
                 NewCAMDataThreshold2 = 1;  // Flag new data
             }
-        }
-
+        } //recieve 9 values fromCAMvaluesThreshold2 (area, row, col), (area, row, col), (0,0,0)
         numRXB ++;
     }
 
