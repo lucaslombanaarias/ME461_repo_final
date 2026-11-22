@@ -102,7 +102,7 @@ float PosRight_K_1 = 0;
 float VRightK = 0;
 
 //  : Ex 4) PI speed control
-float Vref = 0.25;  //target speed (m/s)
+float vRef = 0.25;  //target speed (m/s)
 float Kp = 3.0;
 float Ki = 5.0; //also tried 15 and 25
 float eLeftK = 0.0; //left error now
@@ -126,7 +126,7 @@ float printPY5 = 0;
 float printPY6 = 0;
 float printPY7 = 0;
 float printPY8 = 0;
-float x = 0;
+float x = 0; //robot's centerpoint
 float y = 0;
 float bearing = 0;
 extern uint16_t NewPYData;
@@ -175,9 +175,9 @@ void setEPWM2B(float controleffort);
 
 //STATE MACHINE VARIABLES + FNs: --------------------
 typedef enum {
-	 SWEEP = 1,
-	 HOME = 2, 
-	 POSITION = 3,  
+	 SWEEP = 10,
+	 HOME = 20, 
+	 POSITION = 30,  
 } RobotState;
 
 RobotState curr_state = SWEEP; // GC: Start at initial state 
@@ -544,7 +544,7 @@ void main(void)
 
             //serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel); //  : Ex 2) one wheel turn should read 2pi
             //serial_printf(&SerialA,"LW Dist %.2f RW Dist %.2f\r\n",LW_dist,RW_dist); //  : Ex 2) wheel distance (m)
-            serial_printf(&SerialA,"vRef %.2f uL %.2f uR %.2f vL %.2f vR %.2f\r\n",Vref, uLeft, uRight, VLeftK, VRightK); //  : Ex 4) target speed, motor commands and wheel speeds (m/s)
+            serial_printf(&SerialA,"vRef %.2f uL %.2f uR %.2f vL %.2f vR %.2f\r\n",vRef, uLeft, uRight, VLeftK, VRightK); //  : Ex 4) target speed, motor commands and wheel speeds (m/s)
 
             UARTPrint = 0;
         }
@@ -1020,11 +1020,11 @@ __interrupt void SWI_isr(void) {
     //  : Ex 8) wall following, sets turn and Vref before the PI runs
     if (right_wall_follow == 1) {
         turn = KPright*(ref_right - distright); //P control on the right wall distance
-        Vref = vel_right;
+        vRef = vel_right;
         if (distfront < threshold1) right_wall_follow = 0; //front wall near, turn left
     } else {
         turn = KPfront*(ref_front - distfront); //P control on the front distance, turns left
-        Vref = vfront;
+        vRef = vfront;
         if (distfront > threshold2) right_wall_follow = 1; //front clear, back to right wall
     }
 
@@ -1033,12 +1033,12 @@ __interrupt void SWI_isr(void) {
 
     //  : Ex 4) PI left wheel. Integral uses the trapezoid rule
     //eLeftK = Vref - VLeftK; //Ex 4 only, before steering
-    eLeftK = Vref - VLeftK - KPturn*eTurn; //Ex 5) add steering
+    eLeftK = vRef - VLeftK - KPturn*eTurn; //Ex 5) add steering
     ILeftK = ILeftK_1 + 0.004*(eLeftK+eLeftK_1)/2;
     uLeft = Kp*eLeftK + Ki*ILeftK;
     //  : Ex 4) PI right wheel
     //eRightK = Vref - VRightK; //Ex 4 only, before steering
-    eRightK = Vref - VRightK + KPturn*eTurn; //Ex 5) add steering
+    eRightK = vRef - VRightK + KPturn*eTurn; //Ex 5) add steering
     IRightK = IRightK_1 + 0.004*(eRightK+eRightK_1)/2;
     uRight = Kp*eRightK + Ki*IRightK;
 
@@ -1063,7 +1063,7 @@ __interrupt void SWI_isr(void) {
     //  : Ex 6) get Vref and turn from Python. Ex 8 overwrites them while it runs
     if (NewPYData == 1) {
         NewPYData = 0;
-        Vref = fromPYvalues[0];
+        vRef = fromPYvalues[0];
         turn = fromPYvalues[1];
         printPY3 = fromPYvalues[2];
         printPY4 = fromPYvalues[3];
@@ -1123,12 +1123,20 @@ float hole_y = 0;
 float ball_x = 0;
 float ball_y = 0; 
 
-bool turnLeft = TRUE; 
+
 
 int numSensed = 0; 
 bool toBeFound = false;
-//G: lawnmower sweep ------------------------------
-runRobotSweep(void) {
+float wallThreshold = 400; //EDIT 
+float turnMax = 0.30;   //EDIT
+
+bool turnLeft = TRUE; 
+int16_t laneNum = 0;   //count how many lanes have occurred 
+
+checkCamera(void);
+//------------
+
+checkCamera(void) {
     //IF COLOR ONE SENSED, recieve (Area, X, Y), (Area, X, Y), (Area, X, Y)
                 //ASSUME: (Area, X, Y), 000 , 000
     //Threshold 1 = GREEN = Ball
@@ -1163,25 +1171,39 @@ runRobotSweep(void) {
         fromCAMvaluesThreshold2[7] = DataFromCameraThreshold2.floatData[7];
         fromCAMvaluesThreshold2[8] = DataFromCameraThreshold2.floatData[8];
     }
-    //Assume wall is in fromCam
+}
 
-    //we get row, column, area of the blob (two floats)
+
+//G: lawnmower sweep ------------------------------
+runRobotSweep(void) {
+
+    checkCamera(); //this will potentially updated numSensed and toBeFound
+                    //background: we get row, column, area of the blob (two floats)
     while (numSensed < 2) {
-        if (numSensed > 0 && toBeFound == true) { //stop, turn until centered, calculate that position
+        if (numSensed > 0 && toBeFound == true) { //stop, turn until centered, calculate that position (@ simi's code in this if statement)
             toBeFound = false; 
-        } 
-        //else
-            //drive forward until dist < threshold
-        if (dist < threshold) {
-            if (turnLeft) {
-                //turn 180 left move #TODO
-            } else {
-                //turn 180 right move #TODO
-            }
+            //stop
+            vRef = 0.0;
+            //turn till centered
+            //calc posititon 
+        } else {
+            if (distfront < wallThreshold) { //if @ wall 
+                if (turnLeft) { //TODO: tune these to achieve 180degree turn
+                    //turn 180 left 
+                    vRef = .1; 
+                    turnRate = 0.25;    //+ turns left
+                } else {
+                    //turn 180 right 
+                    vRef = .1; 
+                    turnRate = -0.25;   // - turns right
+                }
+                laneNum++;
+            }//else: drive forward
+            vRef = 0.25; //m/s
+            turnRate = 0; 
         }
-        //drive forward 
     }
-   curr_state = 2; //change state to HOME; 
+   curr_state = 20; //change state to HOME; 
 }
 
 //G: recalibrate in corner ------------------------------
@@ -1191,7 +1213,7 @@ runRobotHome(void) {
     //optional: IF drift is terrible, run recalibration in bottom right corner (would have to clear any offsets obtained)
                         // set (x = width/2, y = 0 )
                         //backtrack to (0,0) position 
-    curr_state = 3; //change state to Position; 
+    curr_state = 30; //change state to Position; 
 }
 
 //G: posiiton to hit ball ------------------------------
