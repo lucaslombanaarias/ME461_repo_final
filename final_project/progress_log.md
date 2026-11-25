@@ -12,6 +12,17 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 **Emailed TAs + Dan:** yes / no / n/a (staffed)
 -->
 
+## 2026-11-17 — Motion primitives, wall re-zero
+**Who:** Lucas
+**Where / staffed?:** _fill in_
+**Done:**
+- `MiniGolf_main.c`: non-blocking motion functions the states call once per 4 ms tick: `driveHeading` (P on bearing error into `turn`), `driveToWall` (stops at `distfront`), `uTurn` (U-turn + lane shift), `goToPoint`, `turnTo`, `setupPoint` (point behind ball on hole→ball line), `sweepStep` (full lawnmower sweep, resumable).
+- Wall re-zero: x from `distfront` at each end wall; x/y and bearing from the slope of `distright` along the first wall and during every U-turn shift (U-turns keep the end wall on the right side).
+- Each tick Vref/turn start at the values Python sent (0 if none), and a state/motion function overwrites them when it runs; Lab 6 wall following off by default (it overwrote the states' Vref/turn).
+- Python link: RedBoard sends x, y, bearing, ball x/y, hole x/y, status (Lab 6 receive of Vref/turn unchanged).
+
+**Next:** calibrate Rwh (per wheel) and Wr; measure sensor offsets and start pose (`front_sensor_offset`, `right_sensor_offset`, `x_start`/`y_start`); robot tests of driveToWall → uTurn → sweepStep; consider gyro heading; Grace/Simi call `sweepStep()` from SWEEP.
+
 ## 2026-11-11 — Pitch
 **Who:** Simi, Grace, Lucas, Nick
 **Done:** Presented project pitch; repo created.

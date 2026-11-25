@@ -64,35 +64,59 @@ float gyrox = 0;
 float gyroy = 0;
 float gyroz = 0;
 
-//  : Ex 1) raw joystick ADC values
+//Ex 1) raw joystick ADC values
 int16_t adca0result;
 int16_t adca1result;
 int32_t adcacount;
 
 int32_t SpibNumCalls = 0;
-//  : Ex 1) joystick volts (xk) and filtered volts (yk)
+//Ex 1) joystick volts (xk) and filtered volts (yk)
 float xk0 = 0;
 float xk1 = 0;
 float xk0_array[22] = {0};
 float xk1_array[22] = {0};
+float yk0 = 0;
+float yk1 = 0;
+float b[22] = {-4.3821884069440866e-04,
+	6.0807670026235064e-04,
+	3.1406253912868204e-03,
+	8.7768009786225315e-03,
+	1.8745713870486094e-02,
+	3.3384353372803752e-02,
+	5.1837442737665093e-02,
+	7.2071154861486783e-02,
+	9.1222809663499521e-02,
+	1.0620981157506326e-01,
+	1.1444142968951818e-01,
+	1.1444142968951818e-01,
+	1.0620981157506326e-01,
+	9.1222809663499521e-02,
+	7.2071154861486783e-02,
+	5.1837442737665093e-02,
+	3.3384353372803752e-02,
+	1.8745713870486094e-02,
+	8.7768009786225315e-03,
+	3.1406253912868204e-03,
+	6.0807670026235064e-04,
+	-4.3821884069440866e-04};
 
 //---------------------------------------------
-//  : Ex 2) wheel angles (rad)
+//Ex 2) wheel angles (rad)
 float LeftWheel = 0;
 float RightWheel = 0;
 
-//  : Ex 2) rad per meter. Pushed the robot 0.5 m and read 5.70 rad
+//Ex 2) rad per meter. Pushed the robot 0.5 m and read 5.70 rad
 float LW_RadperMeter = 5.70*2;
 float RW_RadperMeter = 5.70*2;
-//  : Ex 2) wheel distance (m)
+//Ex 2) wheel distance (m)
 float LW_dist = 0;
 float RW_dist = 0;
 
-//  : motor commands, -10 to 10. Ex 3 set these to 5, Ex 4 PI sets them now
+//motor commands, -10 to 10. Ex 3 set these to 5, Ex 4 PI sets them now
 float uLeft = 0.0;
 float uRight = 0.0;
 
-//  : Ex 3) position now (K), 4 ms ago (K_1), and speed (m/s)
+//Ex 3) position now (K), 4 ms ago (K_1), and speed (m/s)
 float PosLeft_K = 0;
 float PosLeft_K_1 = 0;
 float VLeftK = 0;
@@ -101,10 +125,10 @@ float PosRight_K = 0;
 float PosRight_K_1 = 0;
 float VRightK = 0;
 
-//  : Ex 4) PI speed control
-float Vref = 0.25;  //target speed (m/s)
-float Kp = 3.0;
-float Ki = 5.0; //also tried 15 and 25
+//Ex 4) PI speed control
+float Vref = 0.0;  //target speed (m/s)
+float Kp = 3.0; //speed P gain: raise if wheels are slow to reach Vref, lower if speed oscillates
+float Ki = 25.0; //speed I gain: removes leftover speed error; lower if speed overshoots. Also tried 5 and 15. 25 reaches Vref fastest
 float eLeftK = 0.0; //left error now
 float eLeftK_1 = 0.0; //left error 4 ms ago
 float ILeftK = 0.0; //left integral now
@@ -114,12 +138,12 @@ float eRightK_1 = 0.0;
 float IRightK = 0.0;
 float IRightK_1 = 0.0;
 
-//  : Ex 5) steering
+//Ex 5) steering
 float turn = 0.0; //turn setpoint, + turns left
-float KPturn = 3.0; //turn gain
+float KPturn = 3.0; //turn gain: how hard the wheels correct to make the commanded turn; raise if turns lag, lower if it wobbles
 float eTurn = 0.0; //turn error
 
-//  : Ex 6) values from Python (3 to 8 not used) and the pose sent back
+//Ex 6) values from Python (3 to 8 not used) and the pose sent back
 float printPY3 = 0;
 float printPY4 = 0;
 float printPY5 = 0;
@@ -135,8 +159,17 @@ extern PYSendFloats_t DataToPython;
 extern char PYsenddata[PYNUM_TOFROM_FLOATS*4+2];
 extern uint16_t newLinuxCommands;
 extern float LinuxCommands[CMDNUM_FROM_FLOATS];
+//LLA: OpenMV camera data, filled in by the SerialB receive interrupt in F28379dSerial.c.
+//Each array is 9 floats: (area, column, row) of the 3 largest blobs. area = 0 means not seen.
+//Threshold1 = ball color, Threshold2 = hole color. NewCAMData flags go to 1 when a new packet arrives.
+extern uint16_t NewCAMDataThreshold1;
+extern float fromCAMvaluesThreshold1[CAMNUM_FROM_FLOATS];
+extern CAMRecFloats_t DataFromCameraThreshold1;
+extern uint16_t NewCAMDataThreshold2;
+extern float fromCAMvaluesThreshold2[CAMNUM_FROM_FLOATS];
+extern CAMRecFloats_t DataFromCameraThreshold2;
 
-//  : Ex 7) pose. Wr and Rwh are the starting values from the manual
+//Ex 7) pose. Wr and Rwh are the starting values from the manual
 float Wr = 0.173; //robot width (m)
 float Rwh = 0.0593; //wheel radius (m)
 float LeftWheel_1 = 0.0; //wheel angles 4 ms ago (rad)
@@ -149,13 +182,14 @@ float ydot = 0.0;
 float xdot_1 = 0.0; //same, 4 ms ago
 float ydot_1 = 0.0;
 
-//  : Ex 8) wall following. Distances are in mm
-float KPright = 0.001; //right wall gain
-float KPfront = 0.0002; //front wall (left turn) gain
+//Ex 8) wall following. Distances are in mm
+float KPright = 0.001; //right wall gain: how hard it steers back to ref_right; raise if it drifts off the wall, lower if it zigzags
+float KPfront = 0.0003; //front wall (left turn) gain: how hard it turns left at a wall; raise if it turns too late/wide, lower if it spins too sharply. Manual: 0.0002, raised so it turns harder
 float ref_right = 200.0; //distance to keep from the right wall
 float ref_front = 1400.0; //front distance the left turn aims for
-float threshold1 = 300.0; //front wall closer than this, start turning left
+float threshold1 = 350.0; //front wall closer than this, start turning left. Manual: 300, raised so it turns earlier
 float threshold2 = 700.0; //front wall farther than this, go back to right wall following
+float turn_saturation = 0.35; //largest turn allowed while wall following; raise if corners are too wide, lower if turns are jerky. Started at 0.5, lowered for smoother turns
 
 float vel_right = 0.25; //speed while right wall following (m/s)
 float vfront = 0.25; //speed while turning left (m/s)
@@ -164,7 +198,7 @@ float distfront = 0.0; //front sensor reading
 
 int16_t right_wall_follow = 0; //1 = follow right wall, 0 = turn left
 
-//  : our function predefinitions
+//our function predefinitions
 __interrupt void ADCA_ISR (void);
 void init_eQEPs(void);
 float readEncLeft(void);
@@ -172,6 +206,54 @@ float readEncRight(void);
 void setEPWM2A(float controleffort);
 void setEPWM2B(float controleffort);
 //-----------------------------------------------------
+
+ //BEGIN motion declarations ---------- path planning / motion (Lucas). Bodies at the end of the file.
+//Arena frame: origin = start corner, +x along the first lane, +y to the robot's left. Meters, radians (bearing + = CCW).
+//what a motion function (turnTo, goToPoint, sweepStep, ...) returns each tick:
+#define MOTION_RUNNING 0       //still moving, call it again next tick
+#define MOTION_DONE    1       //reached its goal and stopped, move on to the next step
+#define MOTION_BLOCKED 2       //wall in the way (go to point) / no room for another lane (sweep)
+#define ARENA_SIZE   3.6576  //12 ft (m)
+
+ //tuning. GUI sends speed, Kh, KPturn, lane_w, stop_mm, mode, goal x, goal y (see the Python block in SWI_isr)
+float drive_speed = 0.25;      //cruise speed (m/s)
+float Kh = 0.6;          //heading gain: how hard it steers toward the target heading; raise if it drifts off course, lower if it wobbles side to side
+float turn_max = 0.25;   //largest turn the motion functions can command (m/s); raise if turns are too slow, lower if it spins/overshoots
+float lane_width = 0.30;     //lane spacing (m), set from the camera footprint
+float wall_stop_mm = 250.0;   //stop this far from the front wall (mm)
+float goal_tol = 0.05;        //goToPoint counts as arrived within this distance of the goal (m); raise if it circles the goal, lower for more precise stops
+float front_sensor_offset = 0.10;  //front sensor ahead of robot center (m), MEASURE
+float right_sensor_offset = 0.09;  //right sensor right of robot center (m), MEASURE
+float x_start = 0.15;         //start pose of robot center (m), MEASURE
+float y_start = 0.15;
+float bearing_offset = 0.0; //added to odometry bearing; set by pose reset and wall re-zero
+float setup_x = 0.0;  //LLA: setupPoint() writes the spot to stand (m) here
+float setup_y = 0.0;
+float setup_h = 0.0;  //heading to face there (rad)
+int16_t wallfollow_on = 0;  //1 = old Lab 6 right-wall following (overwrites Vref/turn)
+int16_t sweep_phase = 0;    //sweep: 0 lane, 1 wall re-zero, 2 U-turn, 3 done
+int16_t lane = 0;        //sweep lane (even = +x, odd = -x)
+extern float ball_x, ball_y, hole_x, hole_y; //Grace's globals (defined below SWI_isr), filled by vision
+
+float clampf(float v, float lo, float hi); //keep v between lo and hi
+float wrapAngle(float a);      //keep an angle between -pi and pi, so turns go the short way
+float snapToWall(float now, float meas); //wall re-zero: returns the sensor value if within 0.5 m of odometry, else the old value
+void fixFromWall(float a, float d); //fix x or y from the wall in direction a that is d m away
+float distToWallAhead(float a); //how far the arena wall is in direction a, from odometry (m)
+void motionTick(void); //run first every tick: sets the start pose on tick 0 and Vref/turn to Python's values
+void stopRobot(void);          //Vref = turn = 0 for this tick
+void resetPose(void); //set the robot's position to (x_start, y_start) facing +x
+void driveHeading(float heading, float speed); //drive forward while steering to hold a heading
+int16_t turnTo(float heading); //turn in place to face a heading; DONE when lined up
+int16_t driveToWall(float heading, float speed, float stop_mm); //drive straight until the front wall is stop_mm away; DONE there
+int16_t uTurn(float lane_heading, int16_t left, float lane_w); //end-of-lane turn: 90 deg, shift one lane, 90 deg; BLOCKED if no room
+int16_t goToPoint(float xg, float yg, float speed); //turn toward (xg, yg) and drive there; DONE within goal_tol, BLOCKED by a wall
+int16_t setupPoint(float bx, float by, float hx, float hy, float back); //math only: spot 'back' m behind the ball, facing the hole, into setup_x/y/h; 0 if too close to a wall
+int16_t sweepStep(void); //lawnmower sweep of the arena, one step per tick; DONE when covered
+void sweepReset(void); //start the sweep over from the first lane
+void rezeroFrontWall(float heading); //stopped facing a wall: fix x or y from the front sensor
+void rezeroRightWall(float heading, float win); //driving along a wall on the right: fix position and bearing from the right sensor
+ //END motion declarations ----------------------------------------------------------------------
 
 //STATE MACHINE VARIABLES + FNs: --------------------
 typedef enum {
@@ -383,7 +465,7 @@ void main(void)
     PieVectTable.SCIC_TX_INT = &TXCINT_data_sent;
     PieVectTable.SCID_TX_INT = &TXDINT_data_sent;
     PieVectTable.SPIB_RX_INT = &SPIB_isr;
-    PieVectTable.ADCA1_INT = &ADCA_ISR; //  : Ex 1) ADCA1 runs ADCA_ISR
+    PieVectTable.ADCA1_INT = &ADCA_ISR; //Ex 1) ADCA1 runs ADCA_ISR
 
 
     PieVectTable.EMIF_ERROR_INT = &SWI_isr;
@@ -409,10 +491,11 @@ void main(void)
     CpuTimer2Regs.TCR.all = 0x4000;
 
 	init_serialSCIA(&SerialA,115200);
-    init_eQEPs(); //  : Ex 2) encoder setup
+	init_serialSCIB(&SerialB,115200); //LLA: OpenMV camera on SerialB (GPIO10/11), from the Nov 19 course update
+    init_eQEPs(); //Ex 2) encoder setup
     setupSpib();
 
-    //  : Ex 3) EPWM2 from Lab 3, 20 kHz PWM for the motors
+    //Ex 3) EPWM2 from Lab 3, 20 kHz PWM for the motors
     // EPWM2A = right motor, EPWM2B = left motor. 50% duty = stopped
     EPwm2Regs.TBPHS.bit.TBPHS = 0; //set the phase to zero
     EPwm2Regs.TBCTL.bit.CTRMODE = 0; //count up mode
@@ -428,7 +511,7 @@ void main(void)
     EPwm2Regs.AQCTLA.bit.ZRO = 2; // A: set pin at zero
     EPwm2Regs.AQCTLB.bit.ZRO = 2; // B: set pin at zero
 
-    //  : Ex 1) EPWM5 from Lab 4, triggers ADCA every 1 ms
+    //Ex 1) EPWM5 from Lab 4, triggers ADCA every 1 ms
     EALLOW;
     EPwm5Regs.ETSEL.bit.SOCAEN = 0; // Disable SOC on A group
     EPwm5Regs.TBCTL.bit.CTRMODE = 3; // freeze counter
@@ -470,7 +553,7 @@ void main(void)
     //delay for 1ms to allow ADC time to power up
     DELAY_US(1000);
     //Select the channels to convert and end of conversion flag
-    //  : Ex 1) ADCA reads the joystick. SOC0 = A2 (X), SOC1 = A3 (Y), both triggered by EPWM5
+    //Ex 1) ADCA reads the joystick. SOC0 = A2 (X), SOC1 = A3 (Y), both triggered by EPWM5
     AdcaRegs.ADCSOC0CTL.bit.CHSEL = 2; //SOC0 converts ADCINA2 (joystick X)
     AdcaRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
     AdcaRegs.ADCSOC0CTL.bit.TRIGSEL = 0x0D;// EPWM5 ADCSOCA (13 = 0x0D) triggers SOC0
@@ -481,7 +564,7 @@ void main(void)
     AdcaRegs.ADCINTSEL1N2.bit.INT1E = 1; //enable INT1 flag
     AdcaRegs.ADCINTFLGCLR.bit.ADCINT1 = 1; //make sure INT1 flag is cleared
 
-    //  : ADCB microphone from Lab 4. Not used in Lab 6 (EPWM7 is not set up)
+    //ADCB microphone from Lab 4. Not used in Lab 6 (EPWM7 is not set up)
     AdcbRegs.ADCSOC0CTL.bit.CHSEL = 4; //SOC0 converts ADCINB4 (microphone)
     AdcbRegs.ADCSOC0CTL.bit.ACQPS = 99; //sample window is acqps + 1 SYSCLK cycles = 500ns
     AdcbRegs.ADCSOC0CTL.bit.TRIGSEL = 0x11; // EPWM7 ADCSOCA (17 = 0x11) triggers SOC0
@@ -492,7 +575,7 @@ void main(void)
 
     //end of ADC setup
 
-    //  : Ex 3) GPIO2 = EPWM2A, GPIO3 = EPWM2B (mux index 1)
+    //Ex 3) GPIO2 = EPWM2A, GPIO3 = EPWM2B (mux index 1)
     GPIO_SetupPinMux(2, GPIO_MUX_CPU1, 1);
     GPIO_SetupPinMux(3, GPIO_MUX_CPU1, 1);
 	
@@ -517,7 +600,7 @@ void main(void)
     // Enable the CAN interrupt signal
     CanbRegs.CAN_GLB_INT_EN.bit.GLBINT0_EN = 1;
 
-    //  : Ex 1) enable ADCA1 in the PIE (group 1, interrupt 1)
+    //Ex 1) enable ADCA1 in the PIE (group 1, interrupt 1)
     PieCtrlRegs.PIEIER1.bit.INTx1 = 1;
 
 	
@@ -539,12 +622,12 @@ void main(void)
             // serial_printf(&SerialA," St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3);
 			//serial_printf(&SerialA,"a:%.3f,%.3f,%.3f  g:%.3f,%.3f,%.3f\r\n",accelx,accely,accelz,gyrox,gyroy,gyroz);
 			//serial_printf(&SerialA,"D1 %ld D2 %ld",dis_1,dis_3);
-            //serial_printf(&SerialA,"St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3); //  : Ex 1) CAN sensor status, 0 = good
-			//serial_printf(&SerialA,"JoyX %.2f JoyY %.2f\r\n",yk0,yk1); //  : Ex 1) filtered joystick (V)
+            //serial_printf(&SerialA,"St1 %ld St2 %ld\n\r",measure_status_1,measure_status_3); //Ex 1) CAN sensor status, 0 = good
+			//serial_printf(&SerialA,"JoyX %.2f JoyY %.2f\r\n",yk0,yk1); //Ex 1) filtered joystick (V)
 
-            //serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel); //  : Ex 2) one wheel turn should read 2pi
-            //serial_printf(&SerialA,"LW Dist %.2f RW Dist %.2f\r\n",LW_dist,RW_dist); //  : Ex 2) wheel distance (m)
-            serial_printf(&SerialA,"vRef %.2f uL %.2f uR %.2f vL %.2f vR %.2f\r\n",Vref, uLeft, uRight, VLeftK, VRightK); //  : Ex 4) target speed, motor commands and wheel speeds (m/s)
+            //serial_printf(&SerialA,"LW Rad %.2f RW Rad %.2f\r\n",LeftWheel,RightWheel); //Ex 2) one wheel turn should read 2pi
+            //serial_printf(&SerialA,"LW Dist %.2f RW Dist %.2f\r\n",LW_dist,RW_dist); //Ex 2) wheel distance (m)
+            serial_printf(&SerialA,"vRef %.2f uL %.2f uR %.2f vL %.2f vR %.2f\r\n",Vref, uLeft, uRight, VLeftK, VRightK); //Ex 4) target speed, motor commands and wheel speeds (m/s)
 
             UARTPrint = 0;
         }
@@ -555,7 +638,7 @@ void main(void)
 __interrupt void cpu_timer0_isr(void)
 {
     numTimer0calls++;
-    //  : Ex 1) the IMU read moved from here to ADCA_ISR
+    //Ex 1) the IMU read moved from here to ADCA_ISR
 
 //    if ((numTimer0calls%50) == 0) {
 //        PieCtrlRegs.PIEIFR12.bit.INTx9 = 1;  // Manually cause the interrupt for the SWI
@@ -875,19 +958,19 @@ void init_eQEPs(void) {
     EQep2Regs.QEPCTL.bit.QPEN = 1; // Enable EQep
     }
 
-     : Ex 1) runs every 1 ms after both joystick conversions finish
+//Ex 1) runs every 1 ms after both joystick conversions finish
 __interrupt void ADCA_ISR (void) {
     adca0result = AdcaResultRegs.ADCRESULT0;
     adca1result = AdcaResultRegs.ADCRESULT1;
-    //  : joystick X (A2) and Y (A3) to volts, 0 to 3 V
+    //joystick X (A2) and Y (A3) to volts, 0 to 3 V
     xk0 = adca0result* (3.0/4096.0);
     xk1 = adca1result* (3.0/4096.0);
 
-    //  : newest sample goes in index 0
+    //newest sample goes in index 0
     xk0_array[0] = xk0;
     xk1_array[0] = xk1;
 
-    //  : filter both axes
+    //filter both axes
     yk0 = 0;
     yk1 = 0;
     for (int i =0; i<=21;i++){
@@ -895,13 +978,13 @@ __interrupt void ADCA_ISR (void) {
         yk1 += b[i]*xk1_array[i];
     }
 
-    //  : shift old samples back one spot
+    //shift old samples back one spot
     for (int i =21; i>0;i--){
         xk0_array[i] = xk0_array[i-1];
         xk1_array[i] = xk1_array[i-1];
     }
 
-    //  : Ex 1) start the IMU read (moved here from Timer0)
+    //Ex 1) start the IMU read (moved here from Timer0)
     GpioDataRegs.GPCCLEAR.bit.GPIO66 = 1; // MPU-9250 slave select low
     SpibRegs.SPIFFRX.bit.RXFFIL = 8; // SPIB_isr runs after 8 words come back
     SpibRegs.SPITXBUF = 0xBA00; // read starting at 0x3A (accel, temp, gyro)
@@ -978,11 +1061,12 @@ __interrupt void SWI_isr(void) {
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP12;
     asm("       NOP");                    // Wait one cycle
     EINT;                                 // Clear INTM to enable interrupts
-    //  : Ex 2) wheel angles (rad) and distances (m)
+    //Ex 2) wheel angles (rad) and distances (m)
     LeftWheel = readEncLeft();
     RightWheel = readEncRight();
     //init state : SWEEP 
 
+    motionTick(); //LLA: Vref/turn start each tick at Python's values (0 if none), then the states can overwrite them
     switch (curr_state) {
         case SWEEP:
             runRobotSweep(); 
@@ -998,14 +1082,14 @@ __interrupt void SWI_isr(void) {
     LW_dist = LeftWheel/LW_RadperMeter;
     RW_dist = RightWheel/RW_RadperMeter;
 
-    //  : Ex 3) speed (m/s) = change in position / 4 ms
+    //Ex 3) speed (m/s) = change in position / 4 ms
     PosLeft_K = LW_dist;
     PosRight_K = RW_dist;
     VLeftK = (PosLeft_K - PosLeft_K_1)/0.004;
     VRightK = (PosRight_K - PosRight_K_1)/0.004;
 
 
-    //  : Ex 8) bad sensor reading = max distance
+    //Ex 8) bad sensor reading = max distance
     if (measure_status_1 == 0) {
         distright = dis_1;
     } else {
@@ -1017,8 +1101,10 @@ __interrupt void SWI_isr(void) {
         distfront = 1400; // set to max reading if error
     }
 
-    //  : Ex 8) wall following, sets turn and Vref before the PI runs
-    if (right_wall_follow == 1) {
+    //Ex 8) wall following, sets turn and Vref before the PI runs
+    if (wallfollow_on == 0) {
+        //Lab 6 wall following off by default: it overwrote the states' Vref/turn every tick
+    } else if (right_wall_follow == 1) {
         turn = KPright*(ref_right - distright); //P control on the right wall distance
         Vref = vel_right;
         if (distfront < threshold1) right_wall_follow = 0; //front wall near, turn left
@@ -1027,40 +1113,45 @@ __interrupt void SWI_isr(void) {
         Vref = vfront;
         if (distfront > threshold2) right_wall_follow = 1; //front clear, back to right wall
     }
+    if (wallfollow_on != 0) {
+        //LLA: limit turn so a big distance error can't spin the robot
+        if (turn > turn_saturation) turn = turn_saturation;
+        if (turn < -turn_saturation) turn = -turn_saturation;
+    }
 
-    //  : Ex 5) turn error
+    //Ex 5) turn error
     eTurn = turn + (VLeftK - VRightK);
 
-    //  : Ex 4) PI left wheel. Integral uses the trapezoid rule
+    //Ex 4) PI left wheel. Integral uses the trapezoid rule
     //eLeftK = Vref - VLeftK; //Ex 4 only, before steering
     eLeftK = Vref - VLeftK - KPturn*eTurn; //Ex 5) add steering
     ILeftK = ILeftK_1 + 0.004*(eLeftK+eLeftK_1)/2;
     uLeft = Kp*eLeftK + Ki*ILeftK;
-    //  : Ex 4) PI right wheel
+    //Ex 4) PI right wheel
     //eRightK = Vref - VRightK; //Ex 4 only, before steering
     eRightK = Vref - VRightK + KPturn*eTurn; //Ex 5) add steering
     IRightK = IRightK_1 + 0.004*(eRightK+eRightK_1)/2;
     uRight = Kp*eRightK + Ki*IRightK;
 
-    //  : Ex 4) anti-windup. If saturated, shrink the integral instead of growing it
+    //Ex 4) anti-windup. If saturated, shrink the integral instead of growing it
     if (uLeft > 10 || uLeft < -10) ILeftK = ILeftK_1*0.95;
     if (uRight > 10 || uRight < -10) IRightK = IRightK_1*0.95;
 
-    //  : Ex 3) send the motor commands
+    //Ex 3) send the motor commands
     setEPWM2A(uRight);
     setEPWM2B(uLeft);
 
-    //  : Ex 3) save positions for next time. They start at 0 like the encoders
+    //Ex 3) save positions for next time. They start at 0 like the encoders
     PosLeft_K_1 = PosLeft_K;
     PosRight_K_1 = PosRight_K;
 
-    //  : Ex 4) save previous values
+    //Ex 4) save previous values
     eLeftK_1 = eLeftK;
     eRightK_1 = eRightK;
     ILeftK_1 = ILeftK;
     IRightK_1 = IRightK;
 
-    //  : Ex 6) get Vref and turn from Python. Ex 8 overwrites them while it runs
+    //Ex 6) get Vref and turn from Python. Ex 8 overwrites them while it runs
     if (NewPYData == 1) {
         NewPYData = 0;
         Vref = fromPYvalues[0];
@@ -1072,16 +1163,16 @@ __interrupt void SWI_isr(void) {
         printPY7 = fromPYvalues[6];
         printPY8 = fromPYvalues[7];
     }
-    //  : Ex 6) send the pose to Python every 52 ms. Values 3 to 7 are just test numbers
+    //send pose, ball, hole and status to Python every 52 ms
     if((numSWIcalls%13) == 0) { // 4*13 = 52ms
         DataToPython.floatData[0] = x;
         DataToPython.floatData[1] = y;
         DataToPython.floatData[2] = bearing;
-        DataToPython.floatData[3] = 2.0*((float)numTimer0calls)*.001; // Next 5 are up to you.
-        DataToPython.floatData[4] = 3.0*((float)numTimer0calls)*.001; // Here I am just sending
-        DataToPython.floatData[5] = (float)numTimer0calls; // something to check
-        DataToPython.floatData[6] = (float)numTimer0calls*4.0;
-        DataToPython.floatData[7] = (float)numTimer0calls*5.0;
+        DataToPython.floatData[3] = ball_x; //0,0 = not found yet
+        DataToPython.floatData[4] = ball_y;
+        DataToPython.floatData[5] = hole_x;
+        DataToPython.floatData[6] = hole_y;
+        DataToPython.floatData[7] = 10.0*curr_state + sweep_phase; //status
         PYsenddata[0] = '*'; // header for PYdata
         PYsenddata[1] = '$';
         for (int i=0;i<PYNUM_TOFROM_FLOATS*4;i++) {
@@ -1094,18 +1185,18 @@ __interrupt void SWI_isr(void) {
         serial_sendSCID(&SerialD, PYsenddata, 4*PYNUM_TOFROM_FLOATS + 2);
     }
     
-    //  : Ex 7) pose (x, y, bearing)
+    //Ex 7) pose (x, y, bearing)
     omegaL = (LeftWheel - LeftWheel_1)/0.004; //wheel speeds (rad/s)
     omegaR = (RightWheel - RightWheel_1)/0.004;
     omegaAvg = 0.5*(omegaR + omegaL);
 
-    bearing = (Rwh/Wr)*(RightWheel - LeftWheel); //rad
+    bearing = (Rwh/Wr)*(RightWheel - LeftWheel) + bearing_offset; //rad // + offset from pose reset / wall re-zero
     xdot = Rwh*omegaAvg*cos(bearing); //m/s
     ydot = Rwh*omegaAvg*sin(bearing);
     x = x + 0.004*(xdot + xdot_1)/2.0; //trapezoid rule, m
     y = y + 0.004*(ydot + ydot_1)/2.0;
 
-    //  : Ex 7) save values for next time
+    //Ex 7) save values for next time
     LeftWheel_1 = LeftWheel;
     RightWheel_1 = RightWheel;
     xdot_1 = xdot;
@@ -1210,7 +1301,7 @@ float readEncLeft(void) {
     uint32_t QEP_maxvalue = 0xFFFFFFFFU; //4294967295U
     raw = EQep1Regs.QPOSCNT;
     if (raw >= QEP_maxvalue/2) raw -= QEP_maxvalue; // I don't think this is needed and never true
-    //  : Ex 2) 100 slits x 4 x 30:1 gears = 12000 counts per wheel turn.
+    //Ex 2) 100 slits x 4 x 30:1 gears = 12000 counts per wheel turn.
     // Negative so forward reads positive
     return (raw*(-TWOPI/12000));
 }
@@ -1219,12 +1310,12 @@ float readEncRight(void) {
     uint32_t QEP_maxvalue = 0xFFFFFFFFU; //4294967295U -1 32bit signed int
     raw = EQep2Regs.QPOSCNT;
     if (raw >= QEP_maxvalue/2) raw -= QEP_maxvalue; // I don't think this is needed and never true
-    //  : Ex 2) 12000 counts per wheel turn, so 2pi/12000 rad per count
+    //Ex 2) 12000 counts per wheel turn, so 2pi/12000 rad per count
     return (raw*(TWOPI/12000));
 }
 
 
-//  : Ex 3) from Lab 3. Command -10 to 10 -> 0 to 100% duty. EPWM2A = right motor
+//Ex 3) from Lab 3. Command -10 to 10 -> 0 to 100% duty. EPWM2A = right motor
 void setEPWM2A(float controleffort) {
     //saturate control effort to -10..10
     if (controleffort < -10.0) controleffort = -10.0;
@@ -1235,7 +1326,7 @@ void setEPWM2A(float controleffort) {
 
     EPwm2Regs.CMPA.bit.CMPA = duty*EPwm2Regs.TBPRD; //set duty cycle (float to int truncates)
 }
-//  : Ex 3) same for the left motor (EPWM2B)
+//Ex 3) same for the left motor (EPWM2B)
 void setEPWM2B(float controleffort) {
     controleffort = -controleffort; //flip sign so positive is forward on both motors
     //saturate control effort to -10..10
@@ -1247,3 +1338,280 @@ void setEPWM2B(float controleffort) {
 
     EPwm2Regs.CMPB.bit.CMPB = duty*EPwm2Regs.TBPRD; //set duty cycle (float to int truncates)
 }
+
+ //BEGIN motion functions ================ path planning / motion (Lucas) ================
+//All non-blocking: a state calls ONE of these per SWI tick (4 ms). Each sets Vref/turn for this tick
+//and returns MOTION_RUNNING until finished, then MOTION_DONE (or MOTION_BLOCKED). Odometry is one tick old.
+int16_t settle_count = 0;    //ticks inside the turn tolerance
+int16_t wall_wait = 0;      //ticks waited at a wall
+int16_t uturn_phase = 0;  //U-turn: 0 pivot 90, 1 shift a lane, 2 pivot 90
+float uturn_x = 0.0;      //where the lane shift started
+float uturn_y = 0.0;
+float uturn_len = 0.0;    //how far this shift goes (m)
+float lane_y = 0.0;    //sweep: y of the current lane line (m)
+float Kct = 2.0;       //sweep: how hard it steers back onto the lane line when off it sideways; raise if lanes drift, lower if it snakes
+int16_t rw_on = 0;    //right-wall re-zero: wall seen last tick
+float rw_d = 0.0;      //filtered distright (mm)
+float rw_s0 = 0.0;     //bearing-fit window start: distance along lane (m), wall dist (mm)
+float rw_d0 = 0.0;
+float rw_sp = 0.0;     //distance along lane last tick (m)
+float rw_bs = 0.0;     //sum of bearing error * distance over the window
+float rw_ws = 0.0;     //distance over the window (m)
+
+//keep a number inside a range (e.g. cap the turn command)
+//Inputs: v, lo, hi
+//Outputs: v limited to lo..hi
+float clampf(float v, float lo, float hi) { return (v < lo) ? lo : ((v > hi) ? hi : v); }
+//keep an angle between -pi and pi so turns go the short way (e.g. -20 deg, not 340 deg)
+//Inputs: angle a (rad)
+//Outputs: same angle in -pi..pi
+float wrapAngle(float a) { while (a > PI) a -= TWOPI; while (a < -PI) a += TWOPI; return a; }
+//Wall re-zero: walls are at known spots (x or y = 0 or ARENA_SIZE), so a front/right sensor reading
+//tells us exactly where we are and fixes odometry drift. But the sensor may be seeing the ball
+//or a bad read, so only accept the measured value if it's within 0.5 m of odometry; else ignore it.
+//Inputs: now = current x or y, meas = value from the wall sensor (m)
+//Outputs: returns meas if within 0.5 m of now, else now (use: x = snapToWall(x, meas);)
+float snapToWall(float now, float meas) { return (fabs(meas - now) < 0.5) ? meas : now; }
+
+//fix x or y from a wall reading: the wall in direction a is d m from the robot center. Works out which
+//wall that is (walls are at x or y = 0 or ARENA_SIZE) and sets that coordinate through snapToWall
+//Inputs: direction the sensor faces a (rad), wall to robot center d (m)
+//Outputs: x or y
+void fixFromWall(float a, float d) { //shared by rezeroFrontWall and rezeroRightWall
+    if (cos(a) > 0.7) x = snapToWall(x, ARENA_SIZE - d);       //facing +x: far x wall
+    else if (cos(a) < -0.7) x = snapToWall(x, d);              //facing -x: x = 0 wall
+    else if (sin(a) > 0.7) y = snapToWall(y, ARENA_SIZE - d);  //facing +y: far y wall
+    else y = snapToWall(y, d);                                 //facing -y: y = 0 wall
+}
+
+//stop the robot for this tick (motion functions call it when they finish or get blocked)
+//Inputs: none
+//Outputs: Vref = turn = 0
+void stopRobot(void) { Vref = 0.0; turn = 0.0; }
+
+//start pose (first tick): robot center at (x_start, y_start) facing +x
+//Inputs: none (uses x_start, y_start)
+//Outputs: x, y, bearing_offset
+void resetPose(void) {
+    x = x_start;
+    y = y_start;
+    bearing_offset = -(Rwh/Wr)*(RightWheel - LeftWheel);
+}
+
+//call first every SWI tick, before the states
+//Inputs: none (uses fromPYvalues)
+//Outputs: Vref, turn (start pose on tick 0)
+void motionTick(void) {
+    if (numSWIcalls == 0) resetPose();
+    Vref = fromPYvalues[0]; //LLA: start each tick from the Vref/turn Python sent (Lab 6 Ex 6), 0 if it sent nothing,
+    turn = fromPYvalues[1]; //LLA: so Python can still drive the robot; a state/motion fn overwrites them when it runs
+}
+
+//hold a heading: P on bearing error into turn. Pivots in place if > ~30 deg off.
+//Inputs: heading (rad), speed (m/s)
+//Outputs: Vref, turn
+void driveHeading(float heading, float speed) {
+    float e = wrapAngle(heading - bearing);
+    Vref = (fabs(e) > 0.5) ? 0.0 : speed;
+    turn = clampf(Kh*e, -turn_max, turn_max);
+}
+
+//pivot in place to a heading. DONE after 100 ms within 3 deg.
+//Inputs: heading (rad)
+//Outputs: Vref, turn; returns RUNNING / DONE
+int16_t turnTo(float heading) {
+    driveHeading(heading, 0.0);
+    if (fabs(wrapAngle(heading - bearing)) < 0.05) settle_count++; else settle_count = 0; //count ticks within 0.05 rad (~3 deg); reset if it drifts out
+    if (settle_count >= 25) { settle_count = 0; stopRobot(); return MOTION_DONE; } //held 25 ticks x 4 ms = 100 ms: done
+    return MOTION_RUNNING;
+}
+
+//drive a heading until the front wall is stop_mm away; slows over the last 300 mm. DONE there.
+//Inputs: heading (rad), speed (m/s), stop_mm
+//Outputs: Vref, turn; returns RUNNING / DONE
+int16_t driveToWall(float heading, float speed, float stop_mm) {
+    float v = speed;
+    if (distfront > 1.0 && distfront < 1400.0) { //valid (0 = no CAN read yet, 1400 = error)
+        if (distfront < stop_mm) { stopRobot(); return MOTION_DONE; } //stop when close enough to the wall
+        v = speed*clampf((distfront - stop_mm)/300.0, 0.3, 1.0); //slow down over the last 300 mm but never below 30% speed
+    }
+    driveHeading(heading, v);
+    return MOTION_RUNNING;
+}
+
+//how far (m) the wall is in direction a, using the robot's x, y from the wheel encoders (not the sensors)
+//Inputs: direction a (rad)
+//Outputs: distance to that wall (m)
+float distToWallAhead(float a) {
+    if (cos(a) > 0.7) return ARENA_SIZE - x;  //facing +x: far x wall
+    if (cos(a) < -0.7) return x;              //facing -x: the x = 0 wall
+    if (sin(a) > 0.7) return ARENA_SIZE - y;  //facing +y: far y wall
+    return y;                                 //facing -y: the y = 0 wall
+}
+
+//U-turn + lane shift, keeping the end wall on the robot's right so the right sensor re-zeros x and
+//bearing at every wall: pivot CCW 90, drive lane_w (forward if the next lane is left of lane_heading,
+//in reverse if right), pivot CCW 90 more. DONE facing back down the new lane.
+//BLOCKED if odometry says less than half a lane of room is left (area covered).
+//Inputs: lane_heading (rad), left (1/0), lane_w (m)
+//Outputs: Vref, turn; returns RUNNING / DONE / BLOCKED
+int16_t uTurn(float lane_heading, int16_t left, float lane_w) {
+    float h = lane_heading + HALFPI; //heading during the shift
+    float dx, dy;
+    //uTurn() runs once per 4 ms tick and can't wait inside (that would freeze the robot), so uturn_phase
+    //remembers which step we're on between calls, like curr_state for the main states:
+    //0 = turn 90 deg, 1 = slide over one lane, 2 = turn 90 deg more. Returns RUNNING until step 2 finishes.
+    switch (uturn_phase) {
+    case 0: //first turn: pivot to face sideways (h). When lined up, save where the slide starts,
+            //work out how far to slide (one lane, staying 0.25 m off the side wall), then go to step 1.
+            //BLOCKED if less than half a lane of room is left = the whole arena is covered.
+        if (turnTo(h) == MOTION_DONE) {
+            uturn_x = x; uturn_y = y; rw_on = 0;
+            uturn_len = clampf(distToWallAhead(left ? h : h + PI) - 0.25, 0.0, lane_w); //stay 0.25 m off the side wall
+            if (uturn_len < 0.5*lane_w) return MOTION_BLOCKED;
+            uturn_phase = 1;
+        }
+        break;
+    case 1: //slide over one lane at half speed (forward if the next lane is to the left, reverse if right),
+            //fixing position/bearing from the right wall on the way. Stop and go to step 2 once we've moved
+            //uturn_len from the start point, or if the front wall gets closer than wall_stop_mm.
+        rezeroRightWall(h, clampf(0.8*uturn_len, 0.1, 0.25)); //short last shift -> shorter fit
+        dx = x - uturn_x;
+        dy = y - uturn_y;
+        //stop sliding if EITHER:
+        //- moved uturn_len from the start: sqrt(dx^2 + dy^2) >= uturn_len
+        //- OR, only when sliding forward: the front wall is closer than wall_stop_mm (backup in case
+        //  odometry is off).
+        //  distfront > 1.0 ignores 0 / glitch readings.
+        if (dx*dx + dy*dy >= uturn_len*uturn_len || (left && distfront > 1.0 && distfront < wall_stop_mm)) {
+            stopRobot();
+            uturn_phase = 2; //next tick starts the second 90 deg turn
+        } else {
+            driveHeading(h, (left ? 0.5 : -0.5)*drive_speed);
+        }
+        break;
+    default: //step 2, second turn: pivot to face back down the new lane (opposite the old lane).
+             //When lined up, reset to step 0 for the next U-turn and return DONE.
+        if (turnTo(lane_heading + PI) == MOTION_DONE) { uturn_phase = 0; return MOTION_DONE; }
+        break;
+    }
+    return MOTION_RUNNING;
+}
+
+//go to (xg, yg): pivot toward it, then drive and steer, slowing near it. DONE within goal_tol.
+//BLOCKED if the front wall gets within 100 mm. Doesn't avoid the ball yet.
+//Inputs: goal xg, yg (m), speed (m/s)
+//Outputs: Vref, turn; returns RUNNING / DONE / BLOCKED
+int16_t goToPoint(float xg, float yg, float speed) {
+    float dx = xg - x;
+    float dy = yg - y;
+    float d = sqrt(dx*dx + dy*dy);
+    if (d < goal_tol) { stopRobot(); return MOTION_DONE; }
+    if (distfront > 1.0 && distfront < 100.0) { stopRobot(); return MOTION_BLOCKED; }
+    driveHeading(atan2(dy, dx), clampf(0.8*d + 0.05, 0.0, speed));
+    return MOTION_RUNNING;
+}
+
+//setup point: the math for where the robot should stand to push the ball into the hole.
+//Picture a straight line from the hole through the ball; the setup point is on that line, 'back' m past the ball.
+//Inputs: ball bx, by, hole hx, hy, back (m)
+//Outputs: setup_x, setup_y (spot), setup_h (heading); returns 1 fits / 0 too close to a wall
+int16_t setupPoint(float bx, float by, float hx, float hy, float back) {
+    float dx = bx - hx;                 //step from the hole to the ball (x)
+    float dy = by - hy;                 //step from the hole to the ball (y)
+    float d = sqrt(dx*dx + dy*dy);      //hole to ball distance
+    if (d < 0.01) d = 0.01;             //ball on the hole: avoid dividing by 0
+    setup_x = bx + back*dx/d;               //from the ball, go 'back' m further in the hole->ball direction
+    setup_y = by + back*dy/d;               //(dx/d, dy/d is that direction with length 1)
+    setup_h = atan2(-dy, -dx);              //heading pointing from the ball back toward the hole
+    return (setup_x > 0.25 && setup_x < ARENA_SIZE - 0.25 && setup_y > 0.25 && setup_y < ARENA_SIZE - 0.25); //1 = fits, 0 = too close to a wall
+}
+
+//front-wall re-zero: robot is stopped facing a wall. The wall is at a known spot, so the front sensor
+//distance tells us exactly how far the robot is from it, which fixes x (facing an x wall) or y (facing a y wall)
+//Inputs: heading (rad)
+//Outputs: x or y (from distfront)
+void rezeroFrontWall(float heading) {
+    float d;
+    if (distfront < 1.0 || distfront >= 1400.0) return; //no valid reading
+    d = distfront*0.001 + front_sensor_offset;                 //wall to robot center (m)
+    fixFromWall(heading, d);                                   //fix x or y from the wall in front
+}
+
+//right-wall re-zero: while driving straight along a wall on the robot's right, use the right sensor to
+//fix odometry drift. Two fixes:
+//1. position: the wall is at a known spot, so (wall distance) tells us x or y exactly, every tick.
+//2. heading: if the wall distance grows or shrinks as we drive, we're not parallel to it. Every 'win' m,
+//   compare that real angle to the angle odometry thinks it is, and correct bearing by the difference.
+//Inputs: heading (rad), win (m)
+//Outputs: x or y, bearing_offset (from distright)
+void rezeroRightWall(float heading, float win) {
+    float r = heading - HALFPI;                    //direction the right sensor faces (90 deg right of heading)
+    float s = x*cos(heading) + y*sin(heading);     //how far along the lane we are (m)
+    float d, corr;
+    //skip (and restart) if: no wall in range (0-500 mm), robot is turning (> ~6 deg off heading),
+    //or the reading jumped > 50 mm (ball, gap, corner)
+    if (distright < 1.0 || distright > 500.0 || fabs(wrapAngle(heading - bearing)) > 0.1
+        || (rw_on && fabs(distright - rw_d) > 50.0)) { rw_on = 0; return; }
+    if (rw_on == 0) {                              //first good tick: start tracking from here
+        rw_on = 1;
+        rw_d = distright; rw_d0 = distright; rw_s0 = s; rw_sp = s; rw_bs = 0.0; rw_ws = 0.0;
+        return;
+    }
+    rw_d += 0.1*(distright - rw_d);                //smooth the reading (low-pass, ~40 ms)
+    rw_bs += wrapAngle(bearing - heading)*fabs(s - rw_sp); //add up odometry's heading error x distance driven
+    rw_ws += fabs(s - rw_sp);                      //total distance driven in this window
+    rw_sp = s;
+    //fix 1, position: wall distance + sensor offset = how far the robot center is from the wall
+    d = rw_d*0.001 + right_sensor_offset;          //mm -> m, wall to robot center
+    fixFromWall(r, d);                                         //fix x or y from the wall on the right
+    //fix 2, heading: once we've driven 'win' m
+    if (fabs(s - rw_s0) >= win && rw_ws > 0.8*win) {
+        //real angle to the wall = atan(change in wall distance / distance driven), minus
+        //odometry's average angle over the same stretch = how wrong bearing is
+        corr = atan((rw_d - rw_d0)*0.001/(s - rw_s0)) - rw_bs/rw_ws;
+        if (fabs(corr) < 0.25) bearing_offset += corr; //only small fixes (< ~14 deg); bigger = bad read, skip
+        rw_s0 = s; rw_d0 = rw_d; rw_bs = 0.0; rw_ws = 0.0; //start the next window
+    }
+}
+
+//lawnmower sweep of the arena, one step per tick. Lanes go back and forth along x, each one lane_width further +y.
+//Stop calling it to look at the ball, call it again to resume; sweepReset() starts over.
+//Inputs: none
+//Outputs: Vref, turn; returns RUNNING / DONE
+int16_t sweepStep(void) {
+    float h = (lane % 2 == 0) ? 0.0 : PI; //lane direction: even lanes face +x (0), odd lanes face -x (pi)
+    float hc;                             //h plus a small correction to steer back onto the lane line
+    int16_t r;                            //what uTurn returned
+    //sweep_phase remembers the step between ticks: 0 drive lane, 1 stop at wall, 2 U-turn, 3 done
+    switch (sweep_phase) {
+    case 0: //drive the lane to the far wall
+        rezeroRightWall(h, 0.25);                             //fix position from the side wall if there is one
+        hc = h - clampf(Kct*(y - lane_y)*cos(h), -0.3, 0.3);  //steer back if drifted off the lane line
+        if (driveToWall(hc, drive_speed, wall_stop_mm) == MOTION_DONE) { wall_wait = 0; sweep_phase = 1; } //at the wall: go to 1
+        break;
+    case 1: //stopped at the wall
+        stopRobot();
+        if (++wall_wait >= 25) { rezeroFrontWall(h); rw_on = 0; sweep_phase = 2; } //after 100 ms: fix x from the wall, go to 2
+        break;
+    case 2: //U-turn into the next lane
+        r = uTurn(h, (lane % 2 == 0), lane_width);            //even lanes turn left, odd lanes turn right
+        if (r == MOTION_DONE) { lane++; lane_y = y; sweep_phase = 0; } //done: next lane, back to 0
+        else if (r == MOTION_BLOCKED) sweep_phase = 3;        //no room for another lane: go to 3
+        break;
+    default: //3: arena covered
+        stopRobot();
+        return MOTION_DONE;
+    }
+    return MOTION_RUNNING;                                    //not done yet, call again next tick
+}
+
+//start the lawnmower sweep over from the first lane
+//Inputs: none
+//Outputs: sweep back to lane 0
+void sweepReset(void) {
+    sweep_phase = 0; lane = 0; uturn_phase = 0; settle_count = 0; wall_wait = 0; rw_on = 0;
+    lane_y = y; //lane 0 holds the start y (keeps it off the first wall)
+}
+
+ //END motion functions =================================================================

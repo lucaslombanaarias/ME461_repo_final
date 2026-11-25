@@ -54,6 +54,34 @@ The robot car (car mode, two driven wheels + caster) lawnmower-sweeps a 12×12 f
 - Odometry drift → more wall re-zero points.
 - Car needs to go past the wall to reach the ball → tighter bounding box for ball placement.
 
+## Motion functions (Lucas)
+
+In `workspace/MiniGolf/MiniGolf_main.c`. Each one is called once per 4 ms SWI tick from a state and sets `Vref`/`turn` for that tick only; it never waits inside (that would freeze the robot). Most return a status each tick:
+
+- `MOTION_RUNNING`: not there yet, call it again next tick
+- `MOTION_DONE`: finished and stopped, move to the next step
+- `MOTION_BLOCKED`: can't finish (wall in the way / no room), robot stopped
+
+| Function | What it does | Finishes when | Returns |
+|---|---|---|---|
+| `driveHeading(heading, speed)` | Drives while steering to hold a direction; pivots in place first if more than ~30° off | Never: "keep going this way" has no end, so the caller decides when to stop | nothing (`void`) |
+| `turnTo(heading)` | Turns in place to face a direction | Within 3° for 100 ms | `MOTION_DONE` |
+| `driveToWall(heading, speed, stop_mm)` | Drives straight, slowing over the last 300 mm | Front wall is `stop_mm` away | `MOTION_DONE` |
+| `goToPoint(x, y, speed)` | Turns toward the point and drives there, slowing near it (doesn't avoid the ball yet) | Within `goal_tol` (5 cm) | `MOTION_DONE`, or `MOTION_BLOCKED` if something is within 100 mm in front |
+| `uTurn(lane_heading, left, lane_w)` | End-of-lane turn: 90°, slide over one lane, 90° | Facing back down the new lane | `MOTION_DONE`, or `MOTION_BLOCKED` if less than half a lane of room is left |
+| `sweepStep()` | Whole lawnmower sweep: drive lane → stop + re-zero on the wall → U-turn → next lane. Stop calling it to look at the ball, call it again to resume; `sweepReset()` starts over | Arena covered (no room for another lane) | `MOTION_DONE` |
+| `stopRobot()` | Sets `Vref` and `turn` to 0 for this tick | Immediately | nothing (`void`) |
+
+`setupPoint(ball_x, ball_y, hole_x, hole_y, back)` doesn't move the robot: it computes the spot `back` m behind the ball (on the hole → ball line) into `setup_x`, `setup_y`, and the heading that faces the hole into `setup_h`. It returns 1 if that spot is at least 0.25 m from every wall.
+
+Example (in a state):
+
+```c
+case HOME:
+    if (goToPoint(x_start, y_start, drive_speed) == MOTION_DONE) curr_state = POSITION;
+    break;
+```
+
 ## Repo layout
 
 This is a standard ME 461 repo (course code from `COECSL/ME461Fall26` merged in) plus our project files.
