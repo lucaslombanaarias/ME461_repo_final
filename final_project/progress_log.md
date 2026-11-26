@@ -14,7 +14,6 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 
 ## 2026-11-17 — Motion primitives, wall re-zero
 **Who:** Lucas
-**Where / staffed?:** _fill in_
 **Done:**
 - `MiniGolf_main.c`: non-blocking motion functions the states call once per 4 ms tick: `driveHeading` (P on bearing error into `turn`), `driveToWall` (stops at `distfront`), `uTurn` (U-turn + lane shift), `goToPoint`, `turnTo`, `setupPoint` (point behind ball on hole→ball line), `sweepStep` (full lawnmower sweep, resumable).
 - Wall re-zero: x from `distfront` at each end wall; x/y and bearing from the slope of `distright` along the first wall and during every U-turn shift (U-turns keep the end wall on the right side).

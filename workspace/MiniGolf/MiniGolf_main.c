@@ -215,7 +215,7 @@ void setEPWM2B(float controleffort);
 #define MOTION_BLOCKED 2       //wall in the way (go to point) / no room for another lane (sweep)
 #define ARENA_SIZE   3.6576  //12 ft (m)
 
- //tuning. GUI sends speed, Kh, KPturn, lane_w, stop_mm, mode, goal x, goal y (see the Python block in SWI_isr)
+//LLA: tuning values. GUI slots printPY3-8 set drive_speed, Kh, turn_max, KPturn, goal_tol, wall_stop_mm (0 = keep); the rest change here
 float drive_speed = 0.25;      //cruise speed (m/s)
 float Kh = 0.6;          //heading gain: how hard it steers toward the target heading; raise if it drifts off course, lower if it wobbles side to side
 float turn_max = 0.25;   //largest turn the motion functions can command (m/s); raise if turns are too slow, lower if it spins/overshoots
@@ -227,13 +227,30 @@ float right_sensor_offset = 0.09;  //right sensor right of robot center (m), MEA
 float x_start = 0.15;         //start pose of robot center (m), MEASURE
 float y_start = 0.15;
 float bearing_offset = 0.0; //added to odometry bearing; set by pose reset and wall re-zero
-float setup_x = 0.0;  //LLA: setupPoint() writes the spot to stand (m) here
+float setup_x = 0.0;  //setupPoint() writes the spot to stand (m) here
 float setup_y = 0.0;
 float setup_h = 0.0;  //heading to face there (rad)
 int16_t wallfollow_on = 0;  //1 = old Lab 6 right-wall following (overwrites Vref/turn)
 int16_t sweep_phase = 0;    //sweep: 0 lane, 1 wall re-zero, 2 U-turn, 3 done
 int16_t lane = 0;        //sweep lane (even = +x, odd = -x)
 extern float ball_x, ball_y, hole_x, hole_y; //Grace's globals (defined below SWI_isr), filled by vision
+//LLA: camera blobs, filled by readCamera() every tick. Image is 160 x 120 (QQVGA), the OpenMV script only looks at rows 60-119
+float ball_area = 0.0;  //largest ball blob in the newest packet: area (pixels), 0 = not in that packet
+float ball_col = 0.0;   //column of its center, 0 = left edge, 159 = right edge (kept from the last packet that saw it)
+float ball_row = 0.0;   //row of its center, 0 = top, 119 = bottom; bigger row = closer to the robot
+int16_t ball_count = 0; //packets in a row that saw the ball
+int16_t ball_miss = 0;  //packets in a row that did not see it
+int16_t ball_seen = 0;  //1 = ball found (cam_frames packets in a row saw it), back to 0 after cam_frames misses in a row
+int16_t ball_age = 0;   //ticks since the last ball packet arrived
+float hole_area = 0.0;  //same for the hole color
+float hole_col = 0.0;
+float hole_row = 0.0;
+int16_t hole_count = 0;
+int16_t hole_miss = 0;
+int16_t hole_seen = 0;
+int16_t hole_age = 0;
+int16_t cam_frames = 3;    //packets in a row needed to change seen; raise if one bad frame still flips it, lower if it reacts too slowly
+int16_t cam_timeout = 50;  //no packet for this many ticks (50 x 4 ms = 200 ms) = camera unplugged/stuck, so seen = 0
 
 float clampf(float v, float lo, float hi); //keep v between lo and hi
 float wrapAngle(float a);      //keep an angle between -pi and pi, so turns go the short way
@@ -241,6 +258,7 @@ float snapToWall(float now, float meas); //wall re-zero: returns the sensor valu
 void fixFromWall(float a, float d); //fix x or y from the wall in direction a that is d m away
 float distToWallAhead(float a); //how far the arena wall is in direction a, from odometry (m)
 void motionTick(void); //run first every tick: sets the start pose on tick 0 and Vref/turn to Python's values
+void readCamera(void); //run every tick after motionTick: saves the newest ball and hole blobs and whether each is seen
 void stopRobot(void);          //Vref = turn = 0 for this tick
 void resetPose(void); //set the robot's position to (x_start, y_start) facing +x
 void driveHeading(float heading, float speed); //drive forward while steering to hold a heading
@@ -491,7 +509,7 @@ void main(void)
     CpuTimer2Regs.TCR.all = 0x4000;
 
 	init_serialSCIA(&SerialA,115200);
-	init_serialSCIB(&SerialB,115200); //LLA: OpenMV camera on SerialB (GPIO10/11), from the Nov 19 course update
+	init_serialSCIB(&SerialB,115200); //OpenMV camera on SerialB (GPIO10/11), from the Nov 19 course update
     init_eQEPs(); //Ex 2) encoder setup
     setupSpib();
 
@@ -1066,7 +1084,10 @@ __interrupt void SWI_isr(void) {
     RightWheel = readEncRight();
     //init state : SWEEP 
 
-    motionTick(); //LLA: Vref/turn start each tick at Python's values (0 if none), then the states can overwrite them
+    motionTick(); //Vref/turn start each tick at Python's values (0 if none), then the states can overwrite them
+    readCamera(); //newest ball/hole blobs, before the states so they see this tick's camera data
+    //LLA: readCamera() clears NewCAMDataThreshold1/2, so a state never sees them at 1. States use ball_seen/hole_seen
+    //LLA: (and ball_col/row/area, hole_col/row/area) instead of checking the flags themselves
     switch (curr_state) {
         case SWEEP:
             runRobotSweep(); 
@@ -1151,7 +1172,8 @@ __interrupt void SWI_isr(void) {
     ILeftK_1 = ILeftK;
     IRightK_1 = IRightK;
 
-    //Ex 6) get Vref and turn from Python. Ex 8 overwrites them while it runs
+    //LLA: Ex 6) new packet from Python: save printPY3-8. Vref/turn set here don't last:
+    //LLA: motionTick() sets them again from fromPYvalues at the start of every tick
     if (NewPYData == 1) {
         NewPYData = 0;
         Vref = fromPYvalues[0];
@@ -1162,6 +1184,14 @@ __interrupt void SWI_isr(void) {
         printPY6 = fromPYvalues[5];
         printPY7 = fromPYvalues[6];
         printPY8 = fromPYvalues[7];
+        //LLA: printPY3-8 = tuning values from the GUI, so they can be changed while driving on Wi-Fi.
+        //LLA: 0 (or less) = keep the current value, so a GUI box left at 0 can't zero a gain and stop the robot
+        if (printPY3 > 0.0) drive_speed = printPY3;  //cruise speed (m/s)
+        if (printPY4 > 0.0) Kh = printPY4;           //heading gain
+        if (printPY5 > 0.0) turn_max = printPY5;     //largest turn the motion functions command
+        if (printPY6 > 0.0) KPturn = printPY6;       //Lab 6 turn gain (wheel PI steering)
+        if (printPY7 > 0.0) goal_tol = printPY7;     //goToPoint arrive distance (m)
+        if (printPY8 > 0.0) wall_stop_mm = printPY8; //stop this far from the front wall (mm)
     }
     //send pose, ball, hole and status to Python every 52 ms
     if((numSWIcalls%13) == 0) { // 4*13 = 52ms
@@ -1173,6 +1203,7 @@ __interrupt void SWI_isr(void) {
         DataToPython.floatData[5] = hole_x;
         DataToPython.floatData[6] = hole_y;
         DataToPython.floatData[7] = 10.0*curr_state + sweep_phase; //status
+        //LLA: all 8 slots used, so ball/hole col/row/area are not sent yet; needs a bigger PYNUM_TOFROM_FLOATS (see notes)
         PYsenddata[0] = '*'; // header for PYdata
         PYsenddata[1] = '$';
         for (int i=0;i<PYNUM_TOFROM_FLOATS*4;i++) {
@@ -1218,6 +1249,7 @@ bool turnLeft = TRUE;
 
 int numSensed = 0; 
 bool toBeFound = false;
+//Grace: look at sweepStep() and see if you like it -Lucas
 //G: lawnmower sweep ------------------------------
 runRobotSweep(void) {
     //IF COLOR ONE SENSED, recieve (Area, X, Y), (Area, X, Y), (Area, X, Y)
@@ -1352,11 +1384,11 @@ float lane_y = 0.0;    //sweep: y of the current lane line (m)
 float Kct = 2.0;       //sweep: how hard it steers back onto the lane line when off it sideways; raise if lanes drift, lower if it snakes
 int16_t rw_on = 0;    //right-wall re-zero: wall seen last tick
 float rw_d = 0.0;      //filtered distright (mm)
-float rw_s0 = 0.0;     //bearing-fit window start: distance along lane (m), wall dist (mm)
-float rw_d0 = 0.0;
-float rw_sp = 0.0;     //distance along lane last tick (m)
-float rw_bs = 0.0;     //sum of bearing error * distance over the window
-float rw_ws = 0.0;     //distance over the window (m)
+float rw_s_start = 0.0;   //start of the bearing-fit window: distance along the lane there (m)
+float rw_d_start = 0.0;   //start of the bearing-fit window: wall distance there (mm)
+float rw_s_prev = 0.0;    //distance along the lane last tick (m)
+float rw_err_sum = 0.0;   //sum of (odometry bearing error x distance driven) over the window
+float rw_dist_sum = 0.0;  //distance driven over the window (m); rw_err_sum/rw_dist_sum = average bearing error
 
 //keep a number inside a range (e.g. cap the turn command)
 //Inputs: v, lo, hi
@@ -1403,8 +1435,59 @@ void resetPose(void) {
 //Outputs: Vref, turn (start pose on tick 0)
 void motionTick(void) {
     if (numSWIcalls == 0) resetPose();
-    Vref = fromPYvalues[0]; //LLA: start each tick from the Vref/turn Python sent (Lab 6 Ex 6), 0 if it sent nothing,
-    turn = fromPYvalues[1]; //LLA: so Python can still drive the robot; a state/motion fn overwrites them when it runs
+    Vref = fromPYvalues[0]; //start each tick from the Vref/turn Python sent (Lab 6 Ex 6), 0 if it sent nothing,
+    turn = fromPYvalues[1]; //so Python can still drive the robot; a state/motion fn overwrites them when it runs
+}
+
+//LLA: every tick: if the camera sent a new ball or hole packet, save its largest blob ([0] area, [1] column, [2] row)
+//LLA: and count packets in a row with and without it. If no packet comes for cam_timeout ticks, mark that color
+//LLA: not seen. When a color is missing, col/row keep the last place it was seen. No turn/locate math here
+//Inputs: none (uses NewCAMDataThreshold1/2 and fromCAMvaluesThreshold1/2 from the SerialB interrupt)
+//Outputs: ball_area/col/row/count/miss/seen/age and the same for hole; clears NewCAMDataThreshold1/2
+void readCamera(void) {
+    //LLA: ball (Threshold1, ** header)
+    if (NewCAMDataThreshold1 == 1) { //new ball packet
+        NewCAMDataThreshold1 = 0;
+        ball_age = 0;
+        ball_area = fromCAMvaluesThreshold1[0]; //area of the largest blob, 0 = ball not in this frame
+        if (ball_area > 0.0) { //ball in this packet
+            ball_col = fromCAMvaluesThreshold1[1]; //column of its center
+            ball_row = fromCAMvaluesThreshold1[2]; //row of its center
+            if (ball_count < 1000) ball_count++; //one more packet in a row with it (capped so it can't overflow)
+            ball_miss = 0;
+            if (ball_count >= cam_frames) ball_seen = 1; //seen enough packets in a row: found
+        } else { //not in this packet
+            ball_count = 0;
+            if (ball_miss < 1000) ball_miss++;
+            if (ball_miss >= cam_frames) ball_seen = 0; //missed enough in a row: lost
+        }
+    } else if (ball_age < cam_timeout) {
+        ball_age++; //no packet this tick, count how long
+    } else { //no packet for 200 ms: don't trust old data
+        ball_area = 0.0; ball_count = 0; ball_seen = 0;
+    }
+
+    //LLA: hole (Threshold2, *! header), same steps as the ball
+    if (NewCAMDataThreshold2 == 1) {
+        NewCAMDataThreshold2 = 0;
+        hole_age = 0;
+        hole_area = fromCAMvaluesThreshold2[0];
+        if (hole_area > 0.0) {
+            hole_col = fromCAMvaluesThreshold2[1];
+            hole_row = fromCAMvaluesThreshold2[2];
+            if (hole_count < 1000) hole_count++;
+            hole_miss = 0;
+            if (hole_count >= cam_frames) hole_seen = 1;
+        } else {
+            hole_count = 0;
+            if (hole_miss < 1000) hole_miss++;
+            if (hole_miss >= cam_frames) hole_seen = 0;
+        }
+    } else if (hole_age < cam_timeout) {
+        hole_age++;
+    } else {
+        hole_area = 0.0; hole_count = 0; hole_seen = 0;
+    }
 }
 
 //hold a heading: P on bearing error into turn. Pivots in place if > ~30 deg off.
@@ -1512,6 +1595,7 @@ int16_t goToPoint(float xg, float yg, float speed) {
     return MOTION_RUNNING;
 }
 
+//Simi: here's a setup point you can use with goToPoint or change, let me know if you like this -Lucas
 //setup point: the math for where the robot should stand to push the ball into the hole.
 //Picture a straight line from the hole through the ball; the setup point is on that line, 'back' m past the ball.
 //Inputs: ball bx, by, hole hx, hy, back (m)
@@ -1555,26 +1639,27 @@ void rezeroRightWall(float heading, float win) {
         || (rw_on && fabs(distright - rw_d) > 50.0)) { rw_on = 0; return; }
     if (rw_on == 0) {                              //first good tick: start tracking from here
         rw_on = 1;
-        rw_d = distright; rw_d0 = distright; rw_s0 = s; rw_sp = s; rw_bs = 0.0; rw_ws = 0.0;
+        rw_d = distright; rw_d_start = distright; rw_s_start = s; rw_s_prev = s; rw_err_sum = 0.0; rw_dist_sum = 0.0;
         return;
     }
     rw_d += 0.1*(distright - rw_d);                //smooth the reading (low-pass, ~40 ms)
-    rw_bs += wrapAngle(bearing - heading)*fabs(s - rw_sp); //add up odometry's heading error x distance driven
-    rw_ws += fabs(s - rw_sp);                      //total distance driven in this window
-    rw_sp = s;
+    rw_err_sum += wrapAngle(bearing - heading)*fabs(s - rw_s_prev); //add up odometry's heading error x distance driven
+    rw_dist_sum += fabs(s - rw_s_prev);                      //total distance driven in this window
+    rw_s_prev = s;
     //fix 1, position: wall distance + sensor offset = how far the robot center is from the wall
     d = rw_d*0.001 + right_sensor_offset;          //mm -> m, wall to robot center
     fixFromWall(r, d);                                         //fix x or y from the wall on the right
     //fix 2, heading: once we've driven 'win' m
-    if (fabs(s - rw_s0) >= win && rw_ws > 0.8*win) {
+    if (fabs(s - rw_s_start) >= win && rw_dist_sum > 0.8*win) {
         //real angle to the wall = atan(change in wall distance / distance driven), minus
         //odometry's average angle over the same stretch = how wrong bearing is
-        corr = atan((rw_d - rw_d0)*0.001/(s - rw_s0)) - rw_bs/rw_ws;
+        corr = atan((rw_d - rw_d_start)*0.001/(s - rw_s_start)) - rw_err_sum/rw_dist_sum;
         if (fabs(corr) < 0.25) bearing_offset += corr; //only small fixes (< ~14 deg); bigger = bad read, skip
-        rw_s0 = s; rw_d0 = rw_d; rw_bs = 0.0; rw_ws = 0.0; //start the next window
+        rw_s_start = s; rw_d_start = rw_d; rw_err_sum = 0.0; rw_dist_sum = 0.0; //start the next window
     }
 }
 
+//Grace: here's a sweep you can use or ignore, let me know if you like this -Lucas
 //lawnmower sweep of the arena, one step per tick. Lanes go back and forth along x, each one lane_width further +y.
 //Stop calling it to look at the ball, call it again to resume; sweepReset() starts over.
 //Inputs: none
