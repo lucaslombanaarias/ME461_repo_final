@@ -282,9 +282,9 @@ typedef enum {
 } RobotState;
 
 RobotState curr_state = SWEEP; // GC: Start at initial state 
-runRobotSweep(void);
-runRobotHome(void);
-runRobotPosition(void);
+void runRobotSweep(void);
+void runRobotHome(void);
+void runRobotPosition(void);
 
 void main(void)
 {
@@ -1263,10 +1263,10 @@ int16_t laneNum = 0;   //count how many lanes have occurred
 int16_t maxLanes = 6; //EDIT
 
 
-checkCamera(void);
+void checkCamera(void);
 //------------
 
-checkCamera(void) {
+void checkCamera(void) {
     //IF COLOR ONE SENSED, recieve (Area, X, Y), (Area, X, Y), (Area, X, Y)
                 //ASSUME: (Area, X, Y), 000 , 000
     //Threshold 1 = GREEN = Ball
@@ -1307,36 +1307,37 @@ checkCamera(void) {
 
 
 //G: lawnmower sweep ------------------------------
-runRobotSweep(void) {
+void runRobotSweep(void) {
     checkCamera(); //maybe update ballFound and holeFound
     
     int init_bearing = 0; 
     
     switch (state) {
-    case (0) { // drive straight
+    case 0: { // drive straight
         if (distfront < wallThreshold) {
             init_bearing = bearing; 
             state = 1; //turn
         }
         Vref = 0.25; 
-        turnRate = 0;  
+        turn = 0;  
 
         break;
-    } case (1) { //turn
+    } case 1: { //turn
         Vref = 0.1;
         if (turnLeft) {
-            turnRate = 0.25; 
+            turn = 0.25; 
         } else {
-            turnRate = -0.25; 
+            turn = -0.25; 
         }
 
         if (fabsf(bearing - init_bearing) >= PI) { // check if it turned 180 degrees? 
             turnLeft = !turnLeft; 
-            laneNum++: 
+            laneNum++; 
             state = 0;
         }
         break; 
     }
+    } //end switch
 
     //end case
     if ((ballFound && holeFound) || laneNum >= maxLanes) {
@@ -1377,7 +1378,7 @@ runRobotSweep(void) {
 
 
 //G: recalibrate in corner ------------------------------
-runRobotHome(void) {
+void runRobotHome(void) {
     //avoid ball here 
     //Get to home position (0,0) 
     //optional: IF drift is terrible, run recalibration in bottom right corner (would have to clear any offsets obtained)
@@ -1387,7 +1388,7 @@ runRobotHome(void) {
 }
 
 //G: posiiton to hit ball ------------------------------
-runRobotPosition(void) {
+void runRobotPosition(void) {
     //do math to calculate the line between hole and ball, calculate position behind the ball  
     float holetoball_dist = setupPoint(); 
 
