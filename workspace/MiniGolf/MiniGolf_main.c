@@ -1697,7 +1697,7 @@ int16_t goToPoint(float xg, float yg, float speed) {
 //Simi: here's a setup point you can use with goToPoint or change, let me know if you like this -Lucas
 //setup point: the math for where the robot should stand to push the ball into the hole.
 //Picture a straight line from the hole through the ball; the setup point is on that line, 'back' m past the ball.
-//Inputs: ball bx, by, hole hx, hy, back (m)
+//Inputs: none (uses ball_x, ball_y, hole_x, hole_y; back is set inside)
 //Outputs: setup_x, setup_y (spot), setup_h (heading); returns 1 fits / 0 too close to a wall
 float setupPoint() {
     float back = 0.2286;                        //9in -> m
@@ -1705,8 +1705,8 @@ float setupPoint() {
     float dy = ball_y - hole_y;                 //step from the hole to the ball (y)
     float d = sqrt(dx*dx + dy*dy);      //hole to ball distance
     if (d < 0.01) d = 0.01;             //ball on the hole: avoid dividing by 0
-    setup_x = bx + back*dx/d;               //from the ball, go 'back' m further in the hole->ball direction
-    setup_y = by + back*dy/d;               //(dx/d, dy/d is that direction with length 1)
+    setup_x = ball_x + back*dx/d;              //from the ball, go 'back' m further in the hole->ball direction
+    setup_y = ball_y + back*dy/d;              //(dx/d, dy/d is that direction with length 1)
     setup_h = atan2(-dy, -dx);              //heading pointing from the ball back toward the hole
     //return (setup_x > 0.25 && setup_x < ARENA_SIZE - 0.25 && setup_y > 0.25 && setup_y < ARENA_SIZE - 0.25); //1 = fits, 0 = too close to a wall
     return d; //hole to ball distance
