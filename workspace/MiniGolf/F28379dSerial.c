@@ -200,7 +200,7 @@ uint16_t init_serialSCIB(serialSCIB_t *s, uint32_t baud)
         
         init_bufferSCIB(&s->TX);
 
-        GPIO_SetupPinMux(11, GPIO_MUX_CPU1, 0); //LLA: SerialB moved to GPIO10/11 for the OpenMV camera (Nov 19 course update)
+        GPIO_SetupPinMux(11, GPIO_MUX_CPU1, 0);
         GPIO_SetupPinOptions(11, GPIO_INPUT, GPIO_PULLUP);
         GPIO_SetupPinMux(10, GPIO_MUX_CPU1, 0);
         GPIO_SetupPinOptions(10, GPIO_OUTPUT, GPIO_PUSHPULL);
@@ -259,7 +259,7 @@ uint16_t init_serialSCIB(serialSCIB_t *s, uint32_t baud)
         PieCtrlRegs.PIEIER9.bit.INTx4 = 1;
         IER |= (M_INT9);
         PieCtrlRegs.PIEACK.all = (PIEACK_GROUP9);
-        GPIO_SetupPinMux(11, GPIO_MUX_CPU1, 6); //LLA: SerialB on GPIO10/11, mux 6 = SCIB (Nov 19 course update)
+        GPIO_SetupPinMux(11, GPIO_MUX_CPU1, 6);
         GPIO_SetupPinOptions(11, GPIO_INPUT, GPIO_PULLUP);
         GPIO_SetupPinMux(10, GPIO_MUX_CPU1, 6);
         GPIO_SetupPinOptions(10, GPIO_OUTPUT, GPIO_PUSHPULL);
@@ -661,7 +661,6 @@ __interrupt void RXAINT_recv_ready(void)
 }
 
 //for SerialB
-//This is recieve ready
 #ifdef _FLASH
 #pragma CODE_SECTION(RXBINT_recv_ready, ".TI.ramfunc");
 #endif
@@ -676,10 +675,10 @@ __interrupt void RXBINT_recv_ready(void)
         ScibRegs.SCIFFRX.bit.RXFIFORESET = 0;
         ScibRegs.SCIFFRX.bit.RXFIFORESET = 1;
     } else {
-        RXBdata = RXBdata & 0x00FF; //data goes in
+        RXBdata = RXBdata & 0x00FF;
         if (COMB_state == 0) {
 
-            if (RXBdata == '*') { //openMV sends ** for first color, then *!  
+            if (RXBdata == '*') {
                 COMB_state = 1; 
             } else {
                 COMB_state = 0;
@@ -706,7 +705,7 @@ __interrupt void RXBINT_recv_ready(void)
             if (received_CAM_countThreshold1 >= 4*CAMNUM_FROM_FLOATS) {
                 received_CAM_countThreshold1 = 0;
                 COMB_state = 0;
-                fromCAMvaluesThreshold1[0] = DataFromCameraThreshold1.floatData[0]; //orange 
+                fromCAMvaluesThreshold1[0] = DataFromCameraThreshold1.floatData[0];
                 fromCAMvaluesThreshold1[1] = DataFromCameraThreshold1.floatData[1];
                 fromCAMvaluesThreshold1[2] = DataFromCameraThreshold1.floatData[2];
                 fromCAMvaluesThreshold1[3] = DataFromCameraThreshold1.floatData[3];
@@ -727,7 +726,7 @@ __interrupt void RXBINT_recv_ready(void)
             if (received_CAM_countThreshold2 >= 4*CAMNUM_FROM_FLOATS) {
                 received_CAM_countThreshold2 = 0;
                 COMB_state = 0;
-                fromCAMvaluesThreshold2[0] = DataFromCameraThreshold2.floatData[0]; //purple 
+                fromCAMvaluesThreshold2[0] = DataFromCameraThreshold2.floatData[0];
                 fromCAMvaluesThreshold2[1] = DataFromCameraThreshold2.floatData[1];
                 fromCAMvaluesThreshold2[2] = DataFromCameraThreshold2.floatData[2];
                 fromCAMvaluesThreshold2[3] = DataFromCameraThreshold2.floatData[3];
@@ -738,7 +737,10 @@ __interrupt void RXBINT_recv_ready(void)
                 fromCAMvaluesThreshold2[8] = DataFromCameraThreshold2.floatData[8];
                 NewCAMDataThreshold2 = 1;  // Flag new data
             }
-        } //recieve 9 values fromCAMvaluesThreshold2 (area, row, col), (area, row, col), (0,0,0)
+        } else {
+            COMB_state = 0;
+        }
+
         numRXB ++;
     }
 
@@ -908,6 +910,8 @@ __interrupt void RXDINT_recv_ready(void)
                 newLinuxCommands = 1;  // Flag new data
 
             }
+        } else {
+            com_state = 0;
         }
     }
     numRXD ++;
