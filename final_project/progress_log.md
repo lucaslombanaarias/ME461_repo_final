@@ -12,6 +12,47 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 **Emailed TAs + Dan:** yes / no / n/a (staffed)
 -->
 
+## 2026-11-30 — Merged everyone's code, combined with Dan's starter, camera locate, GUI
+**Who:** Lucas
+**Where / staffed?:** ECEB, group meeting / staffed (Dan was there)
+**Done:**
+- Merged Grace's and Simi's branches into main and fixed what stopped the file from compiling: Grace's sweep `switch` (case labels, missing brace and semicolon, `turnRate` → `turn`, `void` return types), Simi's `setupPoint` (declared `float`, uses `ball_x`/`ball_y`, 9 in back-off), and the `vRef`/`Vref` mix in the wheel controller.
+- Combined Dan's final-project starter with our code in `FinalProject_main.c`, which is now the file CCS builds (`MiniGolf_main.c` is kept for reference but excluded). From Dan: setup, IMU read and gyro calibration, encoders, wheel PI, button prints. From us: motion functions, wall re-zero, camera read, the SWEEP/HOME/POSITION/STOPPED states and the Python link.
+- Heading is now the gyro yaw corrected by the wall re-zero (`bearing = yaw + bearing_offset`). Speed and position both use Dan's wheel radius; the old 11.4 rad/m constant is gone.
+- Camera turn and locate: `centerBlob()` turns in place until the ball or hole is in the center column, `rowToDist()` turns the camera row into a floor distance, and `locateBall()`/`locateHole()` set the (x, y).
+- Matched the camera values to Grace's OpenMV script (`openmv/main.py`, 320×240, rows 120–239): center column 160, turn gain and deadband rescaled.
+- Added `minigolf_gui.py`: arena map (path, robot heading, ball, hole) and sending Vref, turn and the six tuning values over the ESP32 link.
+
+**Test results / evidence:** Commits 45e7c10, 57240bd, 9006b0a, 585eac1, 9c350d1. CCS RAM build: 0 errors, 3 warnings. No robot tests yet.
+**Next:** 1 m push test to check the wheel radius; measure `cam_row0`, `cam_k`, `cam_offset` and the sensor offsets on the robot; check the `Kcam` turn sign; fix the sweep's 180° check and its camera check (the sweep never sees the ball/hole flags); write the HOME state; make POSITION step through its moves over several ticks; try the GUI on the robot.
+**Emailed TAs + Dan:** n/a (staffed)
+
+## 2026-11-30 — Sweep drive/turn steps, Dan's starter files, OpenMV script
+**Who:** Grace
+**Where / staffed?:** ECEB, group meeting / staffed (Dan was there) (entry written by Lucas from the git history; Grace to check)
+**Done:**
+- Rewrote `runRobotSweep()` as two steps: drive straight until the front wall is closer than `wallThreshold`, then turn until the bearing has changed 180°, switch turn direction and count the lane. The sweep ends when the ball and hole are both found or after `maxLanes` (6) lanes.
+- Replaced the `numSensed`/`toBeFound` counters with `ballFound` and `holeFound` flags set in `checkCamera()`.
+- Added Dan's final-project starter from the N drive to `workspace/MiniGolf` (`FinalProject_main.c`, `ME461Functions.c/.h`, `user_xy.c`, `xy.h`).
+- Added `openmv/main.py`, the script that is on the camera: 320×240 image, bottom half only, two color thresholds, sends area, column and row for up to 3 blobs per color.
+
+**Test results / evidence:** Commits f89af89, 62c16df, 6351fc9.
+**Next:** tune the turn speed and `wallThreshold` on the robot; fix the 180° check (the starting bearing is reset every tick).
+**Emailed TAs + Dan:** n/a (staffed)
+
+## 2026-11-29 — Position state and push
+**Who:** Simi
+**Where / staffed?:** home over break / outside staffed hours (entry written by Lucas from the git history; Simi to check)
+**Done:**
+- Wrote `runRobotPosition()`: find the setup point behind the ball, `goToPoint()` there, `turnTo()` the hole, drive at the ball to push it, then stop.
+- Added a `STOPPED` state for when the push is done.
+- Added `driveUntil(heading, speed, stop)`: drives a heading until the wheels have gone a set distance.
+- Changed `setupPoint()` to use the global ball and hole positions, back off 9 in behind the ball, and return the hole-to-ball distance (for choosing the push speed later).
+
+**Test results / evidence:** Commit 2a7b747 (branch `simi`, merged Nov 30). No robot tests recorded.
+**Next:** make the position state wait for each move to finish before starting the next; set the push speed from the hole-to-ball distance.
+**Emailed TAs + Dan:** not recorded
+
 ## 2026-11-24/25 — Motion code pushed, OpenMV link, camera read
 **Who:** Lucas
 **Where / staffed?:** home over break / outside staffed hours
@@ -26,6 +67,18 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 **Next:** camera turn-to-center and ball/hole (x, y) from the camera row; measure the camera constants on the robot; GUI map; calibrate Rwh and Wr and the sensor offsets; robot-test driveToWall → uTurn → sweepStep; Grace hooks sweepStep() into the SWEEP state.
 **Emailed TAs + Dan:** no
 
+## 2026-11-21 — Sweep driving code
+**Who:** Grace
+**Where / staffed?:** home over break / outside staffed hours (entry written by Lucas from the git history; Grace to check)
+**Done:**
+- First driving code in `runRobotSweep()`: drive forward at 0.25 m/s, and at a front wall (`distfront < wallThreshold`, 400 mm) turn left or right, alternating each lane and counting lanes with `laneNum`.
+- Moved the camera check into its own `checkCamera()` function.
+- Renumbered the states to 10/20/30 so a sub-step can be added to the number.
+
+**Test results / evidence:** Commit 82f0841 (branch `grace`, merged Nov 30). No robot tests recorded.
+**Next:** find the speed and turn values for a 180° turn by trial and error in lab.
+**Emailed TAs + Dan:** not recorded
+
 ## 2026-11-17 — Motion primitives, wall re-zero
 **Who:** Lucas
 **Done:**
@@ -35,6 +88,36 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 - Python link: RedBoard sends x, y, bearing, ball x/y, hole x/y, status (Lab 6 receive of Vref/turn unchanged).
 
 **Next:** calibrate Rwh (per wheel) and Wr; measure sensor offsets and start pose (`front_sensor_offset`, `right_sensor_offset`, `x_start`/`y_start`); robot tests of driveToWall → uTurn → sweepStep; consider gyro heading; Grace/Simi call `sweepStep()` from SWEEP.
+
+## 2026-11-17 — Camera data receive
+**Who:** Grace
+**Where / staffed?:** not recorded (entry written by Lucas from the git history; Grace to check)
+**Done:**
+- Receives the OpenMV blobs on the RedBoard: for each color, area, x and y of up to 3 blobs (color 1 = ball, color 2 = hole), copied out of the serial buffers when a new packet arrives.
+- Changes in `F28379dSerial.c` for the camera serial port.
+
+**Test results / evidence:** Commit 352d93e.
+**Next:** use the blob data in the sweep to stop and locate the ball and hole.
+**Emailed TAs + Dan:** not recorded
+
+## 2026-11-15 — Lab 6 code moved in, sweep plan
+**Who:** Simi, Grace
+**Where / staffed?:** not recorded (entry written by Lucas from the git history; Simi and Grace to check)
+**Done:**
+- Simi: moved our Lab 6 code into `MiniGolf_main.c` as the base: encoders, wheel PI speed control, steering, pose (x, y, bearing), Python link and right-wall following with the CAN distance sensors.
+- Grace: wrote the sweep plan in comments in `runRobotSweep()`, added the ball/hole sensed flags and position variables, and the SWEEP → HOME change once both are sensed. Labeled the timers and turned off the debug prints.
+
+**Test results / evidence:** Commits 020b4f1 (Simi), 356218a (Grace).
+**Next:** sweep driving code; receive the camera data.
+**Emailed TAs + Dan:** not recorded
+
+## 2026-11-12 — State machine skeleton
+**Who:** Grace
+**Where / staffed?:** not recorded (entry written by Lucas from the git history; Grace to check)
+**Done:** Added the `RobotState` type (SWEEP, HOME, POSITION), `curr_state`, and empty `runRobotSweep()`, `runRobotHome()` and `runRobotPosition()` functions to `MiniGolf_main.c`.
+**Test results / evidence:** Commit dbe2e47.
+**Next:** fill in the sweep.
+**Emailed TAs + Dan:** not recorded
 
 ## 2026-11-11 — Pitch
 **Who:** Simi, Grace, Lucas, Nick
