@@ -266,7 +266,7 @@ int16_t turnTo(float heading); //turn in place to face a heading; DONE when line
 int16_t driveToWall(float heading, float speed, float stop_mm); //drive straight until the front wall is stop_mm away; DONE there
 int16_t uTurn(float lane_heading, int16_t left, float lane_w); //end-of-lane turn: 90 deg, shift one lane, 90 deg; BLOCKED if no room
 int16_t goToPoint(float xg, float yg, float speed); //turn toward (xg, yg) and drive there; DONE within goal_tol, BLOCKED by a wall
-int16_t setupPoint(float bx, float by, float hx, float hy, float back); //math only: spot 'back' m behind the ball, facing the hole, into setup_x/y/h; 0 if too close to a wall
+int16_t setupPoint(); //math only: spot 'back' m behind the ball, facing the hole, into setup_x/y/h; 0 if too close to a wall
 int16_t sweepStep(void); //lawnmower sweep of the arena, one step per tick; DONE when covered
 void sweepReset(void); //start the sweep over from the first lane
 void rezeroFrontWall(float heading); //stopped facing a wall: fix x or y from the front sensor
@@ -278,6 +278,7 @@ typedef enum {
 	 SWEEP = 10,
 	 HOME = 20, 
 	 POSITION = 30,  
+     STOPPED = 4,
 } RobotState;
 
 RobotState curr_state = SWEEP; // GC: Start at initial state 
@@ -1098,6 +1099,8 @@ __interrupt void SWI_isr(void) {
         case POSITION:
             runRobotPosition(); 
             break;  
+        case STOPPED:
+            break;
     }
  
     LW_dist = LeftWheel/LW_RadperMeter;
@@ -1385,13 +1388,21 @@ runRobotHome(void) {
 
 //G: posiiton to hit ball ------------------------------
 runRobotPosition(void) {
-    //do math to calculate the line between hole and ball 
-    //calculate position behind the ball 
+    //do math to calculate the line between hole and ball, calculate position behind the ball  
+    float holetoball_dist = setupPoint(); 
+
     //go to that position
+    goToPoint(setup_x, setup_y, 0.25); 
+
     //pi controller to achieve angle of ball in the center of the robot's camera
-    //push
-    
-    //update state..? to be dead 
+    turnTo(setup_h);
+
+    //push, depending on distance, max speed is 2
+    //float push_speed = holetoball_dist*(/2.0);
+    driveHeading(setup_h, 0.75);
+
+    //update state
+    curr_state = 4; //stopped
 }
 
 float readEncLeft(void) {
@@ -1588,6 +1599,28 @@ int16_t driveToWall(float heading, float speed, float stop_mm) {
     return MOTION_RUNNING;
 }
 
+//drive a heading until certain distance is reached 
+//Inputs: heading (rad), speed (m/s), stop_mm
+//Outputs: Vref, turn; returns RUNNING / DONE
+int16_t driveUntil(float heading, float speed, float stop_mm) {
+    
+    float v = speed;
+    LeftWheel = readEncLeft();
+    RightWheel = readEncRight();
+    LW_dist = LeftWheel/LW_RadperMeter;
+    RW_dist = RightWheel/RW_RadperMeter;
+
+    if ((LW_dist + RW_dist)/2 < stop_mm) { 
+        driveHeading(heading, v);
+        
+    } else {
+        stopRobot(); 
+        return MOTION_DONE;
+    }
+    
+    return MOTION_RUNNING;
+}
+
 //how far (m) the wall is in direction a, using the robot's x, y from the wheel encoders (not the sensors)
 //Inputs: direction a (rad)
 //Outputs: distance to that wall (m)
@@ -1666,15 +1699,17 @@ int16_t goToPoint(float xg, float yg, float speed) {
 //Picture a straight line from the hole through the ball; the setup point is on that line, 'back' m past the ball.
 //Inputs: ball bx, by, hole hx, hy, back (m)
 //Outputs: setup_x, setup_y (spot), setup_h (heading); returns 1 fits / 0 too close to a wall
-int16_t setupPoint(float bx, float by, float hx, float hy, float back) {
-    float dx = bx - hx;                 //step from the hole to the ball (x)
-    float dy = by - hy;                 //step from the hole to the ball (y)
+float setupPoint() {
+    float back = 0.2286;                        //9ft -> m
+    float dx = ball_x - hole_x;                 //step from the hole to the ball (x)
+    float dy = ball_y - hole_y;                 //step from the hole to the ball (y)
     float d = sqrt(dx*dx + dy*dy);      //hole to ball distance
     if (d < 0.01) d = 0.01;             //ball on the hole: avoid dividing by 0
     setup_x = bx + back*dx/d;               //from the ball, go 'back' m further in the hole->ball direction
     setup_y = by + back*dy/d;               //(dx/d, dy/d is that direction with length 1)
     setup_h = atan2(-dy, -dx);              //heading pointing from the ball back toward the hole
-    return (setup_x > 0.25 && setup_x < ARENA_SIZE - 0.25 && setup_y > 0.25 && setup_y < ARENA_SIZE - 0.25); //1 = fits, 0 = too close to a wall
+    //return (setup_x > 0.25 && setup_x < ARENA_SIZE - 0.25 && setup_y > 0.25 && setup_y < ARENA_SIZE - 0.25); //1 = fits, 0 = too close to a wall
+    return d; //hole to ball distance
 }
 
 //front-wall re-zero: robot is stopped facing a wall. The wall is at a known spot, so the front sensor
