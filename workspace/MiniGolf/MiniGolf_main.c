@@ -150,7 +150,7 @@ float printPY5 = 0;
 float printPY6 = 0;
 float printPY7 = 0;
 float printPY8 = 0;
-float x = 0;
+float x = 0; //robot's centerpoint
 float y = 0;
 float bearing = 0;
 extern uint16_t NewPYData;
@@ -275,9 +275,9 @@ void rezeroRightWall(float heading, float win); //driving along a wall on the ri
 
 //STATE MACHINE VARIABLES + FNs: --------------------
 typedef enum {
-	 SWEEP = 1,
-	 HOME = 2, 
-	 POSITION = 3,  
+	 SWEEP = 10,
+	 HOME = 20, 
+	 POSITION = 30,  
 } RobotState;
 
 RobotState curr_state = SWEEP; // GC: Start at initial state 
@@ -1245,20 +1245,33 @@ float hole_y = 0;
 float ball_x = 0;
 float ball_y = 0; 
 
-bool turnLeft = TRUE; 
+bool ballFound = FALSE; 
+bool holeFound = FALSE;
 
-int numSensed = 0; 
-bool toBeFound = false;
-//Grace: look at sweepStep() and see if you like it -Lucas
-//G: lawnmower sweep ------------------------------
-runRobotSweep(void) {
+//int numSensed = 0; 
+//bool toBeFound = false;
+float wallThreshold = 400; //EDIT 
+float turnMax = 0.30;   //EDIT
+
+bool turnLeft = TRUE; 
+int16_t state = 0; //drive vs turn state (for sweep)
+
+int16_t laneNum = 0;   //count how many lanes have occurred 
+int16_t maxLanes = 6; //EDIT
+
+
+checkCamera(void);
+//------------
+
+checkCamera(void) {
     //IF COLOR ONE SENSED, recieve (Area, X, Y), (Area, X, Y), (Area, X, Y)
                 //ASSUME: (Area, X, Y), 000 , 000
     //Threshold 1 = GREEN = Ball
     if (NewCAMDataThreshold1 == 1) { //THIS CHECKS COLOR 1
         NewCAMDataThreshold1 = 0;
-        numSensed++; 
-        toBeFound == TRUE; 
+        //numSensed++; 
+        //toBeFound == TRUE; 
+        ballFound = TRUE; 
         fromCAMvaluesThreshold1[0] = DataFromCameraThreshold1.floatData[0];
         fromCAMvaluesThreshold1[1] = DataFromCameraThreshold1.floatData[1];
         fromCAMvaluesThreshold1[2] = DataFromCameraThreshold1.floatData[2];
@@ -1274,8 +1287,9 @@ runRobotSweep(void) {
     //IF COLOR TWO SENSED, recieve (Area, X, Y), (Area, X, Y), (Area, X, Y)
     if (NewCAMDataThreshold2 == 1) { // THIS CHECKS COLOR 2
         NewCAMDataThreshold2 = 0;
-        numSensed++;
-        toBeFound == TRUE; 
+        //numSensed++;
+        //toBeFound == TRUE; 
+        holeFound = TRUE; 
         fromCAMvaluesThreshold2[0] = DataFromCameraThreshold2.floatData[0];
         fromCAMvaluesThreshold2[1] = DataFromCameraThreshold2.floatData[1];
         fromCAMvaluesThreshold2[2] = DataFromCameraThreshold2.floatData[2];
@@ -1286,26 +1300,78 @@ runRobotSweep(void) {
         fromCAMvaluesThreshold2[7] = DataFromCameraThreshold2.floatData[7];
         fromCAMvaluesThreshold2[8] = DataFromCameraThreshold2.floatData[8];
     }
-    //Assume wall is in fromCam
-
-    //we get row, column, area of the blob (two floats)
-    while (numSensed < 2) {
-        if (numSensed > 0 && toBeFound == true) { //stop, turn until centered, calculate that position
-            toBeFound = false; 
-        } 
-        //else
-            //drive forward until dist < threshold
-        if (dist < threshold) {
-            if (turnLeft) {
-                //turn 180 left move #TODO
-            } else {
-                //turn 180 right move #TODO
-            }
-        }
-        //drive forward 
-    }
-   curr_state = 2; //change state to HOME; 
 }
+
+
+//G: lawnmower sweep ------------------------------
+runRobotSweep(void) {
+    checkCamera(); //maybe update ballFound and holeFound
+    
+    int init_bearing = 0; 
+    
+    switch (state) {
+    case (0) { // drive straight
+        if (distfront < wallThreshold) {
+            init_bearing = bearing; 
+            state = 1; //turn
+        }
+        Vref = 0.25; 
+        turnRate = 0;  
+
+        break;
+    } case (1) { //turn
+        Vref = 0.1;
+        if (turnLeft) {
+            turnRate = 0.25; 
+        } else {
+            turnRate = -0.25; 
+        }
+
+        if (fabsf(bearing - init_bearing) >= PI) { // check if it turned 180 degrees? 
+            turnLeft = !turnLeft; 
+            laneNum++: 
+            state = 0;
+        }
+        break; 
+    }
+
+    //end case
+    if ((ballFound && holeFound) || laneNum >= maxLanes) {
+        Vref = 0.0;
+        turn = 0.0;
+        curr_state = HOME;
+    }
+}
+
+
+//     checkCamera(); //this will potentially updated numSensed and toBeFound
+//                     //background: we get row, column, area of the blob (two floats)
+//     while (numSensed < 2) {
+//         if (numSensed > 0 && toBeFound == true) { //stop, turn until centered, calculate that position (@ simi's code in this if statement)
+//             toBeFound = false; 
+//             //stop
+//             Vref = 0.0;
+//             //turn till centered
+//             //calc posititon 
+//         } else {
+//             if (distfront < wallThreshold) { //if @ wall 
+//                 if (turnLeft) { //TODO: tune these to achieve 180degree turn
+//                     //turn 180 left 
+//                     Vref = .1; 
+//                     turnRate = 0.25;    //+ turns left
+//                 } else {
+//                     //turn 180 right 
+//                     Vref = .1; 
+//                     turnRate = -0.25;   // - turns right
+//                 }
+//                 laneNum++;
+//             }//else: drive forward
+//             Vref = 0.25; //m/s
+//             turnRate = 0; 
+//         }
+//     }
+//    curr_state = 20; //change state to HOME; 
+
 
 //G: recalibrate in corner ------------------------------
 runRobotHome(void) {
@@ -1314,7 +1380,7 @@ runRobotHome(void) {
     //optional: IF drift is terrible, run recalibration in bottom right corner (would have to clear any offsets obtained)
                         // set (x = width/2, y = 0 )
                         //backtrack to (0,0) position 
-    curr_state = 3; //change state to Position; 
+    curr_state = 30; //change state to Position; 
 }
 
 //G: posiiton to hit ball ------------------------------
