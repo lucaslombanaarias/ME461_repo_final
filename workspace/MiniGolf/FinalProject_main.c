@@ -246,7 +246,7 @@ int16_t wallfollow_on = 0;  //1 = old Lab 6 right-wall following (overwrites Vre
 int16_t sweep_phase = 0;    //sweep: 0 lane, 1 wall re-zero, 2 U-turn, 3 done
 int16_t lane = 0;        //sweep lane (even = +x, odd = -x)
 extern float ball_x, ball_y, hole_x, hole_y; //Grace's globals (defined below SWI_isr), filled by vision
-//LLA: camera blobs, filled by readCamera() every tick. Image is 160 x 120 (QQVGA), the OpenMV script only looks at rows 60-119
+//LLA: camera blobs, filled by readCamera() every tick. Image is 320 x 240 (QVGA), the OpenMV script (openmv/main.py) only looks at rows 120-239
 float ball_area = 0.0;  //largest ball blob in the newest packet: area (pixels), 0 = not in that packet
 float ball_col = 0.0;   //column of its center, 0 = left edge, 159 = right edge (kept from the last packet that saw it)
 float ball_row = 0.0;   //row of its center, 0 = top, 119 = bottom; bigger row = closer to the robot
@@ -264,11 +264,11 @@ int16_t hole_age = 0;
 int16_t cam_frames = 3;    //packets in a row needed to change seen; raise if one bad frame still flips it, lower if it reacts too slowly
 int16_t cam_timeout = 50;  //no packet for this many ticks (50 x 4 ms = 200 ms) = camera unplugged/stuck, so seen = 0
 //LLA: camera turn + locate tuning values (centerBlob, rowToDist, locateBall, locateHole)
-float Kcam = 0.004;          //camera turn gain (m/s per column): how hard it turns toward the blob; raise if centering is slow or stops short, lower if it swings past center
-float cam_center_col = 80.0; //image column that is straight ahead of the robot; raise if it ends up aimed right of the ball, lower if aimed left
-float cam_deadband = 3.0;    //counts as centered within this many columns; raise if it keeps hunting left/right, lower for a more exact aim
-float cam_row0 = 48.0;       //PLACEHOLDER, measure Monday on the robot (Lab 7 Ex 4): row where the floor would be infinitely far (horizon)
-float cam_k = 14.0;          //PLACEHOLDER, measure Monday on the robot (Lab 7 Ex 4): distance scale (m x rows); raise if distances read too short, lower if too long
+float Kcam = 0.002;          //camera turn gain (m/s per column): how hard it turns toward the blob; raise if centering is slow or stops short, lower if it swings past center
+float cam_center_col = 160.0; //middle of the 320 columns: image column that is straight ahead of the robot; raise if it ends up aimed right of the ball, lower if aimed left
+float cam_deadband = 6.0;    //counts as centered within this many columns; raise if it keeps hunting left/right, lower for a more exact aim
+float cam_row0 = 96.0;       //PLACEHOLDER, measure Monday on the robot (Lab 7 Ex 4): row where the floor would be infinitely far (horizon)
+float cam_k = 28.0;          //PLACEHOLDER, measure Monday on the robot (Lab 7 Ex 4): distance scale (m x rows); raise if distances read too short, lower if too long
 float cam_dist_max = 2.0;    //farthest distance rowToDist returns (m); raise if far balls all read the same distance, lower if far readings are too noisy
 float cam_offset = 0.10;     //camera lens ahead of robot center (m), MEASURE
 
