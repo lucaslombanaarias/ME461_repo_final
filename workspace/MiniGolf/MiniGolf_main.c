@@ -266,7 +266,7 @@ int16_t turnTo(float heading); //turn in place to face a heading; DONE when line
 int16_t driveToWall(float heading, float speed, float stop_mm); //drive straight until the front wall is stop_mm away; DONE there
 int16_t uTurn(float lane_heading, int16_t left, float lane_w); //end-of-lane turn: 90 deg, shift one lane, 90 deg; BLOCKED if no room
 int16_t goToPoint(float xg, float yg, float speed); //turn toward (xg, yg) and drive there; DONE within goal_tol, BLOCKED by a wall
-int16_t setupPoint(); //math only: spot 'back' m behind the ball, facing the hole, into setup_x/y/h; 0 if too close to a wall
+float setupPoint(); //math only: spot 'back' m behind the ball, facing the hole, into setup_x/y/h; 0 if too close to a wall
 int16_t sweepStep(void); //lawnmower sweep of the arena, one step per tick; DONE when covered
 void sweepReset(void); //start the sweep over from the first lane
 void rezeroFrontWall(float heading); //stopped facing a wall: fix x or y from the front sensor
@@ -1700,7 +1700,7 @@ int16_t goToPoint(float xg, float yg, float speed) {
 //Inputs: ball bx, by, hole hx, hy, back (m)
 //Outputs: setup_x, setup_y (spot), setup_h (heading); returns 1 fits / 0 too close to a wall
 float setupPoint() {
-    float back = 0.2286;                        //9ft -> m
+    float back = 0.2286;                        //9in -> m
     float dx = ball_x - hole_x;                 //step from the hole to the ball (x)
     float dy = ball_y - hole_y;                 //step from the hole to the ball (y)
     float d = sqrt(dx*dx + dy*dy);      //hole to ball distance
