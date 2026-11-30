@@ -12,6 +12,20 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 **Emailed TAs + Dan:** yes / no / n/a (staffed)
 -->
 
+## 2026-11-24/25 — Motion code pushed, OpenMV link, camera read
+**Who:** Lucas
+**Where / staffed?:** home over break / outside staffed hours
+**Done:**
+- Pushed the motion functions to main (`driveHeading`, `turnTo`, `driveToWall`, `goToPoint`, `uTurn`, `sweepStep`, `setupPoint`) with wall re-zero from the front and right sensors.
+- Added `sweepReset()`, which sets the first lane to the robot's current y. Call it once before the first `sweepStep()`, or the robot steers toward y = 0.
+- OpenMV camera link on SerialB (`F28379dSerial.c`). `readCamera()` runs every tick and saves the newest ball and hole blobs (row, column) and whether each is seen. A blob needs 3 packets in a row before it counts as seen, and 200 ms with no packet counts as camera unplugged.
+- GUI slots printPY3-8 now set drive_speed, Kh, turn_max, KPturn, goal_tol and wall_stop_mm live over Wi-Fi (0 = keep the current value).
+- Cleaned up stale comments, renamed the right-wall re-zero variables to be clearer, and added a motion-function table to the README.
+
+**Test results / evidence:** Commits 7bc2349 and 972cd82. No robot tests yet.
+**Next:** camera turn-to-center and ball/hole (x, y) from the camera row; measure the camera constants on the robot; GUI map; calibrate Rwh and Wr and the sensor offsets; robot-test driveToWall → uTurn → sweepStep; Grace hooks sweepStep() into the SWEEP state.
+**Emailed TAs + Dan:** no
+
 ## 2026-11-17 — Motion primitives, wall re-zero
 **Who:** Lucas
 **Done:**
