@@ -219,7 +219,7 @@ int32_t RightWallFollowtime = 0;
 uint16_t RobotStateLEDDisplayCount = 0;
 int16_t pastRobotStateForLEDDisplay = 0;
 
- //BEGIN motion declarations ---------- path planning / motion (Lucas). Bodies at the end of the file.
+//BEGIN motion declarations ---------- path planning / motion (Lucas). Bodies at the end of the file.
 //Arena frame: origin = start corner, +x along the first lane, +y to the robot's left. Meters, radians (bearing + = CCW).
 //what a motion function (turnTo, goToPoint, sweepStep, ...) returns each tick:
 #define MOTION_RUNNING 0       //still moving, call it again next tick
@@ -997,6 +997,7 @@ __interrupt void SWI_isr(void) {
     readCamera(); //newest ball/hole blobs, before the states so they see this tick's camera data
     //LLA: readCamera() clears NewCAMDataThreshold1/2, so a state never sees them at 1. States use ball_seen/hole_seen
     //LLA: (and ball_col/row/area, hole_col/row/area) instead of checking the flags themselves
+    //GLC: States are updated within respective functions
     switch (curr_state) {
         case SWEEP:
             runRobotSweep();
@@ -1100,143 +1101,138 @@ __interrupt void SWI_isr(void) {
 }
 
 //LLA: ===== MiniGolf code moved from MiniGolf_main.c: state functions (Grace, Simi) and motion/camera functions (Lucas) =====
-float hole_x = 0; 
-float hole_y = 0; 
+//GLC: Variables for finding ball and hole via sweeping path
+float hole_x = 0;
+float hole_y = 0;
 
 float ball_x = 0;
-float ball_y = 0; 
+float ball_y = 0;
 
-bool ballFound = FALSE; 
-bool holeFound = FALSE;
+// // bool ballFound = FALSE; 
+// // bool holeFound = FALSE;
 
-//int numSensed = 0; 
-//bool toBeFound = false;
-float wallThreshold = 400; //EDIT 
-float turnMax = 0.30;   //EDIT
+// //int numSensed = 0; 
+// //bool toBeFound = false;
+// float wallThreshold = 400; //TUNE
 
-bool turnLeft = TRUE; 
-int16_t state = 0; //drive vs turn state (for sweep)
+// bool turnLeft = TRUE; 
+// int16_t state = 0; //drive vs turn state (for sweep)
 
-int16_t laneNum = 0;   //count how many lanes have occurred 
-int16_t maxLanes = 6; //EDIT
+// int16_t laneNum = 0;   //count how many lanes have occurred 
+// int16_t maxLanes = 6; //EDIT
 
+/* G: (Reference)
+    typedef enum {
+        SWEEP = 10,
+        HOME = 20, 
+        POSITION = 30,  
+        STOPPED = 4,
+    } RobotState;
+*/
 
-void checkCamera(void);
-//------------
-
-void checkCamera(void) {
-    //IF COLOR ONE SENSED, recieve (Area, X, Y), (Area, X, Y), (Area, X, Y)
-                //ASSUME: (Area, X, Y), 000 , 000
-    //Threshold 1 = GREEN = Ball
-    if (NewCAMDataThreshold1 == 1) { //THIS CHECKS COLOR 1
-        NewCAMDataThreshold1 = 0;
-        //numSensed++; 
-        //toBeFound == TRUE; 
-        ballFound = TRUE; 
-        fromCAMvaluesThreshold1[0] = DataFromCameraThreshold1.floatData[0];
-        fromCAMvaluesThreshold1[1] = DataFromCameraThreshold1.floatData[1];
-        fromCAMvaluesThreshold1[2] = DataFromCameraThreshold1.floatData[2];
-        fromCAMvaluesThreshold1[3] = DataFromCameraThreshold1.floatData[3];
-        fromCAMvaluesThreshold1[4] = DataFromCameraThreshold1.floatData[4];
-        fromCAMvaluesThreshold1[5] = DataFromCameraThreshold1.floatData[5];
-        fromCAMvaluesThreshold1[6] = DataFromCameraThreshold1.floatData[6];
-        fromCAMvaluesThreshold1[7] = DataFromCameraThreshold1.floatData[7];
-        fromCAMvaluesThreshold1[8] = DataFromCameraThreshold1.floatData[8];
-    }
-
-     //Threshold 2 = RED = HOLE
-    //IF COLOR TWO SENSED, recieve (Area, X, Y), (Area, X, Y), (Area, X, Y)
-    if (NewCAMDataThreshold2 == 1) { // THIS CHECKS COLOR 2
-        NewCAMDataThreshold2 = 0;
-        //numSensed++;
-        //toBeFound == TRUE; 
-        holeFound = TRUE; 
-        fromCAMvaluesThreshold2[0] = DataFromCameraThreshold2.floatData[0];
-        fromCAMvaluesThreshold2[1] = DataFromCameraThreshold2.floatData[1];
-        fromCAMvaluesThreshold2[2] = DataFromCameraThreshold2.floatData[2];
-        fromCAMvaluesThreshold2[3] = DataFromCameraThreshold2.floatData[3];
-        fromCAMvaluesThreshold2[4] = DataFromCameraThreshold2.floatData[4];
-        fromCAMvaluesThreshold2[5] = DataFromCameraThreshold2.floatData[5];
-        fromCAMvaluesThreshold2[6] = DataFromCameraThreshold2.floatData[6];
-        fromCAMvaluesThreshold2[7] = DataFromCameraThreshold2.floatData[7];
-        fromCAMvaluesThreshold2[8] = DataFromCameraThreshold2.floatData[8];
-    }
-}
-
-
+int16_t sweep_mode = 0; 
+int16_t hole_located = 0; 
+int16_t ball_located = 0; 
 //G: lawnmower sweep ------------------------------
-void runRobotSweep(void) {
-    checkCamera(); //maybe update ballFound and holeFound
-    
-    int init_bearing = 0; 
-    
-    switch (state) {
-    case 0: { // drive straight
-        if (distfront < wallThreshold) {
-            init_bearing = bearing; 
-            state = 1; //turn
-        }
-        Vref = 0.25; 
-        turn = 0;  
+//G: this updates the Robot's state based on Sweep's State
+//G: using ball_seen & hole_seen, which are updated via readCamera before Sweep State
+void runRobotSweep(void) { 
 
-        break;
-    } case 1: { //turn
-        Vref = 0.1;
-        if (turnLeft) {
-            turn = 0.25; 
-        } else {
-            turn = -0.25; 
+    switch (sweep_mode) {
+    case 0://initialization of sweep, nothing seen yet
+        sweepReset(); 
+        stopRobot(); 
+        sweep_mode = 1; 
+        break; 
+    case 1: 
+        //ball seen but not located
+        if (ball_seen == 1 && ball_located == 0) { 
+            stopRobot();
+            sweep_mode = 2; 
         }
 
-        if (fabsf(bearing - init_bearing) >= PI) { // check if it turned 180 degrees? 
-            turnLeft = !turnLeft; 
-            laneNum++; 
-            state = 0;
+        //hole seen but not located
+        if (hole_seen == 1 && hole_located == 0) { 
+            stopRobot();
+            sweep_mode = 3; 
+        }
+
+        int16_t step = sweepStep(); 
+        if (step == MOTION_DONE) {
+            sweep_mode = 4; 
+        } else if (step == MOTION_BLOCKED) {
+            stopRobot();
+            curr_state = STOPPED; 
         }
         break; 
+    case 2: //ball seen but not located
+        int16_t temp = centerBlob(ball_col, ball_seen);
+        if (temp == MOTION_DONE) {
+            locateBall(); 
+            ball_located = 1;
+            if (hole_located == 1) {
+                sweep_mode = 4; //aka done
+            } else {
+                sweep_mode = 1; //keep sweeping
+            }
+        }
+        break; 
+    case 3: //same as 2 but for hole now
+        int16_t temp = centerBlob(hole_col, hole_seen);
+            if (temp == MOTION_DONE) {
+                locateHole(); 
+                hole_located = 1;
+                if (ball_located == 1) {
+                    sweep_mode = 4; //aka done
+                } else {
+                    sweep_mode = 1; //keep sweeping
+                }
+            }
+        break; 
+    case 4: //both are found!! 
+        stopRobot();
+        sweep_mode = 0; //not sure if we need this?
+        curr_state = HOME; 
+        break; 
     }
-    } //end switch
+    //Case 1: Both ball and hole are found, change RobotState
+    // if (((ball_seen == 1) && (hole_seen== 1))) {
+    //     curr_state = HOME; 
+    // }
+    // //Case 2: 
+    // if (centerBlob(col, ball_seen) == MOTION_DONE) {
+    //     locateBall(); 
+    // }
+    
+    // if (((ball_seen == 1) && (hole_seen== 1)) || sweepState == MOTION_DONE) {
+    //     curr_state = HOME; 
+    // }
 
-    //end case
-    if ((ballFound && holeFound) || laneNum >= maxLanes) {
-        Vref = 0.0;
-        turn = 0.0;
-        curr_state = HOME;
-    }
+    // if (ball_seen == 1) {
+    //     locateBall(); 
+    //     centerBlob(col, ball_seen); 
+    // }
+    // if (hole_seen == 1) {
+    //     centerBlob(col, hole_seen); 
+    // }
+   
+    // int16_t sweepState = sweepStep();
+    // //G: Case 1: Both ball and hole are found, or robot swept whole pen and did not find it
+    // if (((ball_seen == 1) && (hole_seen== 1)) || sweepState == MOTION_DONE) {
+    //     curr_state = HOME; 
+    // } else if (sweepState == MOTION_RUNNING) {
+
+
+    //     return; 
+    // } else if  (sweepState == MOTION_BLOCKED) { //G: TO FIX THIS, add obstacle avoidance 
+    //     curr_state = STOPPED; 
+    // }
 }
 
-
-//     checkCamera(); //this will potentially updated numSensed and toBeFound
-//                     //background: we get row, column, area of the blob (two floats)
-//     while (numSensed < 2) {
-//         if (numSensed > 0 && toBeFound == true) { //stop, turn until centered, calculate that position (@ simi's code in this if statement)
-//             toBeFound = false; 
-//             //stop
-//             Vref = 0.0;
-//             //turn till centered
-//             //calc posititon 
-//         } else {
-//             if (distfront < wallThreshold) { //if @ wall 
-//                 if (turnLeft) { //TODO: tune these to achieve 180degree turn
-//                     //turn 180 left 
-//                     Vref = .1; 
-//                     turnRate = 0.25;    //+ turns left
-//                 } else {
-//                     //turn 180 right 
-//                     Vref = .1; 
-//                     turnRate = -0.25;   // - turns right
-//                 }
-//                 laneNum++;
-//             }//else: drive forward
-//             Vref = 0.25; //m/s
-//             turnRate = 0; 
-//         }
-//     }
-//    curr_state = 20; //change state to HOME; 
-
-
-//G: recalibrate in corner ------------------------------
 void runRobotHome(void) {
+
+
+
     //avoid ball here 
     //Get to home position (0,0) 
     //optional: IF drift is terrible, run recalibration in bottom right corner (would have to clear any offsets obtained)
@@ -1264,7 +1260,7 @@ void runRobotPosition(void) {
     curr_state = 4; //stopped
 }
 
- //BEGIN motion functions ================ path planning / motion (Lucas) ================
+//BEGIN motion functions ================ path planning / motion (Lucas) ================
 //All non-blocking: a state calls ONE of these per SWI tick (4 ms). Each sets Vref/turn for this tick
 //and returns MOTION_RUNNING until finished, then MOTION_DONE (or MOTION_BLOCKED). Odometry is one tick old.
 int16_t settle_count = 0;    //ticks inside the turn tolerance
