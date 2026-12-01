@@ -1,18 +1,20 @@
 
-import image, sensor, ustruct, pyb, time, display
+import image, csi, ustruct, pyb, time, display
 
-sensor.reset()
-sensor.set_pixformat(sensor.RGB565)
-sensor.set_framesize(sensor.QVGA) # use QVGA 320columns*240rows
-sensor.set_auto_gain(False,gain_db=11.4801) # must be turned off for color tracking
-# sensor.set_auto_whitebal(False,[60.2071, 60.5557, 67.1094]) # set rgb_gain does not work for the new firmware
-sensor.set_auto_whitebal(False) # must be turned off for color tracking
+
+csi0 = csi.CSI()
+csi0.reset()
+csi0.pixformat(csi.RGB565)
+csi0.framesize(csi.QVGA)
+csi0.snapshot(time=2000)
+csi0.auto_gain(False)  # must be turned off for color tracking
+csi0.auto_whitebal(False)  # must be turned off for color tracking
 lcd = display.SPIDisplay()
 
 uart = pyb.UART(3)
 uart.init(115200, bits=8, parity=None)
-threshold1 = (27, 85, 21, 64, 11, 60) # change to a color threshold range
-threshold2 = (30, 75, 2, 40, -35, -11) # change to a color threshold range
+threshold2 = (30, 100, 15, 127, 15, 127) # General red blob
+threshold1 = (10, 80, -85, -40, 35, 60)  # Green Golf Ball
 # Packets to Send
 blob_packet = '<fff'
 
@@ -39,13 +41,13 @@ while True:
                 toggle = 0
                 offcount = 0
     framecount = framecount + 1
-    img = sensor.snapshot()
+    img = csi0.snapshot()
 
-    blobs1 = img.find_blobs([threshold1], roi=(0,120,320,120), pixels_threshold=5, area_threshold=20)
-    blobs2 = img.find_blobs([threshold2], roi=(0,120,320,120), pixels_threshold=5, area_threshold=20)
+    blobs1 = img.find_blobs([threshold1], roi=(0,120,320,120), pixels_threshold=200, area_threshold=200)
+    blobs2 = img.find_blobs([threshold2], roi=(0,120,320,120), pixels_threshold=200, area_threshold=200)
 
     if blobs1:
-        blob1_sort = sorted(blobs1, key = lambda b: b.pixels(), reverse=True)
+        blob1_sort = sorted(blobs1, key = lambda b: b.pixels, reverse=True)
         blob1_largest = blob1_sort[:3]
         blobs1_found = len(blob1_largest)
 
@@ -54,11 +56,11 @@ while True:
         for i in range(3):
             if i < blobs1_found:
                 b = blob1_largest[i]
-                a = float(b.area())
-                x_cnt = float(b.cx())
-                y_cnt = float(b.cy())
+                a = float(b.area)
+                x_cnt = float(b.cx)
+                y_cnt = float(b.cy)
                 img.draw_rectangle(b[0:4]) # rect on x,y,w,h
-                img.draw_cross(b.cx(), b.cy())
+                img.draw_cross((b.cx, b.cy))
             else:
                 a = 0.0
                 x_cnt = 0.0
@@ -78,7 +80,7 @@ while True:
         uart.write(b)
 
     if blobs2:
-        blob2_sort = sorted(blobs2, key = lambda b: b.pixels(), reverse=True)
+        blob2_sort = sorted(blobs2, key = lambda b: b.pixels, reverse=True)
         blob2_largest = blob2_sort[:3]
         blobs2_found = len(blob2_largest)
 
@@ -87,11 +89,11 @@ while True:
         for i in range(3):
             if i < blobs2_found:
                 b = blob2_largest[i]
-                a = float(b.area())
-                x_cnt = float(b.cx())
-                y_cnt = float(b.cy())
+                a = float(b.area)
+                x_cnt = float(b.cx)
+                y_cnt = float(b.cy)
                 img.draw_rectangle(b[0:4]) # rect on x,y,w,h
-                img.draw_cross(b.cx(), b.cy())
+                img.draw_cross((b.cx, b.cy))
             else:
                 a = 0.0
                 x_cnt = 0.0
@@ -100,6 +102,7 @@ while True:
             # Send the blob area and centroids over UART
             b = ustruct.pack(blob_packet, a, x_cnt, y_cnt)
             uart.write(b)
+            print(b)
     else:  # nothing found
         msg = "*!".encode()
         uart.write(msg)
