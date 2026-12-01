@@ -245,7 +245,9 @@ float setup_y = 0.0;
 float setup_h = 0.0;  //heading to face there (rad)
 int16_t wallfollow_on = 0;  //1 = old Lab 6 right-wall following (overwrites Vref/turn)
 int16_t sweep_phase = 0;    //sweep: 0 lane, 1 wall re-zero, 2 U-turn, 3 done
-int16_t lane = 0;        //sweep lane (even = +x, odd = -x)
+int16_t lane = 0;        //sweep lane (even = +x, odd = -x) //This is laneNum
+int16_t maxLane = 5; //G: this limits the num of lanes in case sweep finds nothing
+
 extern float ball_x, ball_y, hole_x, hole_y; //Grace's globals (defined below SWI_isr), filled by vision
 //LLA: camera blobs, filled by readCamera() every tick. Image is 320 x 240 (QVGA), the OpenMV script (openmv/main.py) only looks at rows 120-239
 float ball_area = 0.0;  //largest ball blob in the newest packet: area (pixels), 0 = not in that packet
@@ -1141,8 +1143,13 @@ int16_t ball_located = 0;
 //G: this updates the Robot's state based on Sweep's State
 //G: using ball_seen & hole_seen, which are updated via readCamera before Sweep State
 void runRobotSweep(void) {
-    int16_t r; //what sweepStep / centerBlob returned this tick
-
+    int16_t temp; //what sweepStep / centerBlob returned this tick
+    //G: If robot sweeps whole pen but finds nothing
+    if (lane >= maxLane) {
+        sweep_mode = 5;
+        curr_state = STOPPED;
+    }
+    //Debug option: can manually fix state to debug each state (sweep_mode  =2;)
     switch (sweep_mode) {
     case 0://initialization of sweep, nothing seen yet
         sweepReset();
@@ -1166,17 +1173,17 @@ void runRobotSweep(void) {
             break;
         }
 
-        r = sweepStep();
-        if (r == MOTION_DONE) {
+        temp = sweepStep();
+        if (temp == MOTION_DONE) {
             sweep_mode = 4;
-        } else if (r == MOTION_BLOCKED) {
+        } else if (temp == MOTION_BLOCKED) {
             stopRobot();
             curr_state = STOPPED;
         }
         break;
     case 2: //ball seen but not located
-        r = centerBlob(ball_col, ball_seen);
-        if (r == MOTION_DONE) {
+        temp = centerBlob(ball_col, ball_seen);
+        if (temp == MOTION_DONE) {
             locateBall(); 
             ball_located = 1;
             if (hole_located == 1) {
@@ -1187,8 +1194,8 @@ void runRobotSweep(void) {
         }
         break; 
     case 3: //same as 2 but for hole now
-        r = centerBlob(hole_col, hole_seen);
-        if (r == MOTION_DONE) {
+        temp = centerBlob(hole_col, hole_seen);
+        if (temp == MOTION_DONE) {
             locateHole();
             hole_located = 1;
             if (ball_located == 1) {
@@ -1203,7 +1210,10 @@ void runRobotSweep(void) {
         sweep_mode = 0; //not sure if we need this?
         curr_state = HOME; 
         break; 
+    case 5: //failed to find anything state
+        stopRobot();
     }
+
     //Case 1: Both ball and hole are found, change RobotState
     // if (((ball_seen == 1) && (hole_seen== 1))) {
     //     curr_state = HOME; 
@@ -1456,7 +1466,15 @@ float distToWallAhead(float a) {
 //Inputs: lane_heading (rad), left (1/0), lane_w (m)
 //Outputs: Vref, turn; returns RUNNING / DONE / BLOCKED
 int16_t uTurn(float lane_heading, int16_t left, float lane_w) {
-    float h = lane_heading + HALFPI; //heading during the shift
+    float h = lane_heading; 
+
+    if ((lane % 2) == 0) {
+        h = h - HALFPI; 
+    } else {
+        h += HALFPI; 
+    }
+    
+    //float h = lane_heading + HALFPI; //heading during the shift
     float dx, dy;
     //uTurn() runs once per 4 ms tick and can't wait inside (that would freeze the robot), so uturn_phase
     //remembers which step we're on between calls, like curr_state for the main states:
