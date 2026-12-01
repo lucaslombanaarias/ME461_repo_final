@@ -1,17 +1,5 @@
 import image, csi, ustruct, pyb, time, display, math
 
-<<<<<<< HEAD:openmv/MultiBlobtwoColorwithLCD_firmware4_5_3.py
-import image, csi, ustruct, pyb, time, display
-
-
-csi0 = csi.CSI()
-csi0.reset()
-csi0.pixformat(csi.RGB565)
-csi0.framesize(csi.QVGA)
-csi0.snapshot(time=2000)
-csi0.auto_gain(False)  # must be turned off for color tracking
-csi0.auto_whitebal(False)  # must be turned off for color tracking
-=======
 csi0 = csi.CSI()
 csi0.reset()
 csi0.pixformat(csi.RGB565)
@@ -20,13 +8,12 @@ csi0.snapshot(time=2000)
 csi0.auto_gain(False, gain_db=11.4801)
 csi0.auto_whitebal(False)
 
->>>>>>> 38c1525c90d45f0558f571f3cc00f68d4f29b859:openmv/MultiBlobtwoColor_QVGA_firmware5_0_1.py
 lcd = display.SPIDisplay()
 
 uart = pyb.UART(3)
 uart.init(115200, bits=8, parity=None)
-threshold2 = (30, 100, 15, 127, 15, 127) # General red blob
-threshold1 = (10, 80, -85, -40, 35, 60)  # Green Golf Ball
+threshold1 = (27, 85, 21, 64, 11, 60) # change to a color threshold range
+threshold2 = (30, 75, 2, 40, -35, -11) # change to a color threshold range
 # Packets to Send
 blob_packet = '<fff'
 
@@ -54,18 +41,12 @@ while True:
                 offcount = 0
     framecount = framecount + 1
     img = csi0.snapshot()
-<<<<<<< HEAD:openmv/MultiBlobtwoColorwithLCD_firmware4_5_3.py
-
-    blobs1 = img.find_blobs([threshold1], roi=(0,120,320,120), pixels_threshold=200, area_threshold=200)
-    blobs2 = img.find_blobs([threshold2], roi=(0,120,320,120), pixels_threshold=200, area_threshold=200)
-=======
     #roi is Region of Interest  (x,y,w,h) x,y is 0,0 at the Left, Top corner.  x is columns
     # y is rows.  w = width is postive to the right, h = height is positive down.
     # only pixels within the roi are processed.  So (0,60,160,60) only processes the bottom
     # half of the 160X120 image.  You can change this to process more or less of the image
     blobs1 = img.find_blobs([threshold1], roi=(0,120,320,120), pixels_threshold=5, area_threshold=20)
     blobs2 = img.find_blobs([threshold2], roi=(0,120,320,120), pixels_threshold=5, area_threshold=20)
->>>>>>> 38c1525c90d45f0558f571f3cc00f68d4f29b859:openmv/MultiBlobtwoColor_QVGA_firmware5_0_1.py
 
     if blobs1:
         blob1_sort = sorted(blobs1, key = lambda b: b.pixels, reverse=True)
@@ -80,10 +61,7 @@ while True:
                 a = float(b.area)
                 x_cnt = float(b.cx)
                 y_cnt = float(b.cy)
-<<<<<<< HEAD:openmv/MultiBlobtwoColorwithLCD_firmware4_5_3.py
-=======
                 #print(b.cx,b.cy)
->>>>>>> 38c1525c90d45f0558f571f3cc00f68d4f29b859:openmv/MultiBlobtwoColor_QVGA_firmware5_0_1.py
                 img.draw_rectangle(b[0:4]) # rect on x,y,w,h
                 img.draw_cross((b.cx, b.cy))
             else:
@@ -127,7 +105,6 @@ while True:
             # Send the blob area and centroids over UART
             b = ustruct.pack(blob_packet, a, x_cnt, y_cnt)
             uart.write(b)
-            print(b)
     else:  # nothing found
         msg = "*!".encode()
         uart.write(msg)

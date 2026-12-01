@@ -12,6 +12,19 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 **Emailed TAs + Dan:** yes / no / n/a (staffed)
 -->
 
+## 2026-12-01 — Camera color thresholds
+**Who:** Nick
+**Where / staffed?:** not recorded (entry written by Lucas from the git history; Nick to check)
+**Done:**
+- Color thresholds for the OpenMV script: green golf ball `(10, 80, -85, -40, 35, 60)` as threshold 1 and a general red `(30, 100, 15, 127, 15, 127)` as threshold 2 (hole).
+- Raised `pixels_threshold` and `area_threshold` from 5/20 to 200 so small noise blobs are not sent.
+- Added `threshold_test.py`, a script that prints the blob positions for both thresholds in the OpenMV IDE.
+- Lucas moved the thresholds and the 200 filter into `openmv/main.py` (the script that goes on the camera) and restored Dan's starter script, which had merge conflict markers in it.
+
+**Test results / evidence:** Commits 923cb79, 5f540ab, 97d76db. No detection results recorded.
+**Next:** load `openmv/main.py` on the camera; tune the red (hole) threshold, which is still the OpenMV example value; check the ball threshold with the fixed gain (`gain_db=11.4801`) that `main.py` uses.
+**Emailed TAs + Dan:** not recorded
+
 ## 2026-11-30 — Merged everyone's code, combined with Dan's starter, camera locate, GUI
 **Who:** Lucas
 **Where / staffed?:** ECEB, group meeting / staffed (Dan was there)
