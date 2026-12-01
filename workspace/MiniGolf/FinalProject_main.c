@@ -1466,15 +1466,15 @@ float distToWallAhead(float a) {
 //Inputs: lane_heading (rad), left (1/0), lane_w (m)
 //Outputs: Vref, turn; returns RUNNING / DONE / BLOCKED
 int16_t uTurn(float lane_heading, int16_t left, float lane_w) {
-    float h = lane_heading; 
+    // float h = lane_heading; 
 
-    if ((lane % 2) == 0) {
-        h = h - HALFPI; 
-    } else {
-        h += HALFPI; 
-    }
+    // if ((lane % 2) == 0) {
+    //     h = h - HALFPI; 
+    // } else {
+    //     h += HALFPI; 
+    // }
     
-    //float h = lane_heading + HALFPI; //heading during the shift
+    float h = lane_heading + HALFPI; //heading during the shift
     float dx, dy;
     //uTurn() runs once per 4 ms tick and can't wait inside (that would freeze the robot), so uturn_phase
     //remembers which step we're on between calls, like curr_state for the main states:
