@@ -1,2 +1,6 @@
 # ME461Fall26
-Lab and HW assignment repository for ME461 Fall 2026
+Final Project assignment repository for ME461 Fall 2026  
+Grace Carsello  
+Lucas Lombana Arias  
+Nick Karamanian  
+Simi Kama
