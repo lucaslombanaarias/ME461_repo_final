@@ -233,7 +233,8 @@ float Kh = 0.6;          //heading gain: how hard it steers toward the target he
 float turn_max = 0.25;   //largest turn the motion functions can command (m/s); raise if turns are too slow, lower if it spins/overshoots
 float lane_width = 0.30;     //lane spacing (m), set from the camera footprint
 float wall_stop_mm = 250.0;   //stop this far from the front wall (mm)
-float goal_tol = 0.05;        //goToPoint counts as arrived within this distance of the goal (m); raise if it circles the goal, lower for more precise stops
+float goal_tol = 0.05;        //goToPoint counts as arrived within this distance of the goal (m); raise if it drives back and forth at the goal, lower for more precise stops
+float goal_near = 0.12;       //goToPoint stops steering and drives straight in within this distance of the goal (m); raise if it still circles the goal, lower if it stops off to the side of it
 float front_sensor_offset = 0.10;  //front sensor ahead of robot center (m), MEASURE
 float right_sensor_offset = 0.09;  //right sensor right of robot center (m), MEASURE
 float x_start = 0.15;         //start pose of robot center (m), MEASURE
@@ -1496,15 +1497,23 @@ int16_t uTurn(float lane_heading, int16_t left, float lane_w) {
 
 //go to (xg, yg): pivot toward it, then drive and steer, slowing near it. DONE within goal_tol.
 //BLOCKED if the front wall gets within 100 mm. Doesn't avoid the ball yet.
+//LLA: inside goal_near it stops steering and drives straight in, in reverse if it went past the goal (from Dan's
+//LLA: xy_control). The direction to the goal swings a lot that close, so steering at it made the robot circle the goal
 //Inputs: goal xg, yg (m), speed (m/s)
 //Outputs: Vref, turn; returns RUNNING / DONE / BLOCKED
 int16_t goToPoint(float xg, float yg, float speed) {
     float dx = xg - x;
     float dy = yg - y;
     float d = sqrt(dx*dx + dy*dy);
+    float v = clampf(0.8*d + 0.05, 0.0, speed); //slow down near the goal
     if (d < goal_tol) { stopRobot(); return MOTION_DONE; }
     if (distfront > 1.0 && distfront < 100.0) { stopRobot(); return MOTION_BLOCKED; }
-    driveHeading(atan2(dy, dx), clampf(0.8*d + 0.05, 0.0, speed));
+    if (d < goal_near) { //close: no steering, straight in
+        turn = 0.0;
+        Vref = (fabs(wrapAngle(atan2(dy, dx) - bearing)) > HALFPI) ? -v : v; //goal is behind the robot (went past it): back up
+        return MOTION_RUNNING;
+    }
+    driveHeading(atan2(dy, dx), v);
     return MOTION_RUNNING;
 }
 
