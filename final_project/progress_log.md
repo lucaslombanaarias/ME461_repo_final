@@ -25,6 +25,57 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 **Next:** load `openmv/main.py` on the camera; tune the red (hole) threshold, which is still the OpenMV example value; check the ball threshold with the fixed gain (`gain_db=11.4801`) that `main.py` uses.
 **Emailed TAs + Dan:** not recorded
 
+## 2026-12-01 — Stop button (Grace's "wait state")
+**Who:** Grace
+**Where / staffed?:** not recorded (entry written by Lucas from the git history; Grace to check)
+**Done:**
+- In `cpu_timer0_isr()`, holding the second push button (`ReadPushButtons() == 0x2`) sets `curr_state = STOPPED`.
+- The robot still starts in SWEEP, and nothing starts it again yet: the line that would set `curr_state = SWEEP` is commented out.
+- CCS project settings changed (`.clangd`, `.settings`).
+
+**Test results / evidence:** Commit 723e3ee. No robot tests recorded.
+**Next:** decide on a start button so the car waits after it is set down.
+**Emailed TAs + Dan:** not recorded
+
+## 2026-12-01 — goToPoint stops circling the goal
+**Who:** Lucas
+**Where / staffed?:** not recorded
+**Done:**
+- `goToPoint()`: within `goal_near` (0.12 m) of the goal it stops steering and drives straight in, and backs up if it has gone past the goal (from Dan's `xy_control`). Before, the direction to the goal swung a lot that close, so the robot circled it.
+
+**Test results / evidence:** Commit c587fb3. No robot tests yet.
+**Next:** tune `goal_near` and `goal_tol` on the robot.
+**Emailed TAs + Dan:** not recorded
+
+## 2026-11-30 (late) — Merged Grace's sweep sub-states, fixed it to compile
+**Who:** Lucas
+**Where / staffed?:** not recorded
+**Done:**
+- Merged Grace's sweep into main.
+- Fixed the compile error: `temp` was declared in two `case`s of the same `switch`. Both cases now share one `r` declared at the top of `runRobotSweep()`.
+- When a ball or hole is spotted, the sweep now stops for that tick and goes straight to centering. Before, `sweepStep()` still ran on the same tick and overwrote the stop.
+- `ball_located` and `hole_located` are now cleared when a new sweep starts, so a second sweep looks for both again.
+
+**Test results / evidence:** Commits 7fd45f2 (merge), 38c1525. No robot tests yet.
+**Next:** robot-test the sweep on its own; write the HOME state; make POSITION step through its moves over several ticks.
+**Emailed TAs + Dan:** not recorded
+
+## 2026-11-30 (late) — Sweep sub-states using the motion functions
+**Who:** Grace
+**Where / staffed?:** not recorded (entry written by Lucas from the git history; Grace to check)
+**Done:**
+- Rewrote `runRobotSweep()` in `FinalProject_main.c` on top of Lucas's motion functions, as sub-states (`sweep_mode`):
+  - 0: `sweepReset()` and stop.
+  - 1: `sweepStep()` drives the lawnmower sweep. If the ball or hole is seen but not yet located, it stops and goes to 2 or 3. When the sweep finishes it goes to 4. If the sweep is blocked it goes to `STOPPED`.
+  - 2 / 3: `centerBlob()` turns until the ball (2) or hole (3) is centered, then `locateBall()` / `locateHole()` saves its (x, y). It goes back to sweeping, or to 4 if both are located.
+  - 4: stop and go to HOME.
+- Uses `ball_seen` / `hole_seen` from `readCamera()` instead of her old `checkCamera()`. Removed `checkCamera()` and the old drive/180° turn code (kept as comments).
+- Committed straight to main as a new file because committing to her branch wasn't working.
+
+**Test results / evidence:** Commits 766b189, f9a877f. Did not compile as pushed (fixed in 38c1525). No robot tests recorded.
+**Next:** test the sweep on the robot.
+**Emailed TAs + Dan:** not recorded
+
 ## 2026-11-30 — Merged everyone's code, combined with Dan's starter, camera locate, GUI
 **Who:** Lucas
 **Where / staffed?:** ECEB, group meeting / staffed (Dan was there)
