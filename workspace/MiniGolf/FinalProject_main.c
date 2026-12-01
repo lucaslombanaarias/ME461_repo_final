@@ -1130,51 +1130,103 @@ float ball_y = 0;
     } RobotState;
 */
 
+int16_t sweep_mode = 0; 
+int16_t hole_located = 0; 
+int16_t ball_located = 0; 
 //G: lawnmower sweep ------------------------------
 //G: this updates the Robot's state based on Sweep's State
 //G: using ball_seen & hole_seen, which are updated via readCamera before Sweep State
 void runRobotSweep(void) { 
+
+    switch (sweep_mode) {
+    case 0://initialization of sweep, nothing seen yet
+        sweepReset(); 
+        stopRobot(); 
+        sweep_mode = 1; 
+        break; 
+    case 1: 
+        //ball seen but not located
+        if (ball_seen == 1 && ball_located == 0) { 
+            stopRobot();
+            sweep_mode = 2; 
+        }
+
+        //hole seen but not located
+        if (hole_seen == 1 && hole_located == 0) { 
+            stopRobot();
+            sweep_mode = 3; 
+        }
+
+        int16_t step = sweepStep(); 
+        if (step == MOTION_DONE) {
+            sweep_mode = 4; 
+        } else if (step == MOTION_BLOCKED) {
+            stopRobot();
+            curr_state = STOPPED; 
+        }
+        break; 
+    case 2: //ball seen but not located
+        int16_t temp = centerBlob(ball_col, ball_seen);
+        if (temp == MOTION_DONE) {
+            locateBall(); 
+            ball_located = 1;
+            if (hole_located == 1) {
+                sweep_mode = 4; //aka done
+            } else {
+                sweep_mode = 1; //keep sweeping
+            }
+        }
+        break; 
+    case 3: //same as 2 but for hole now
+        int16_t temp = centerBlob(hole_col, hole_seen);
+            if (temp == MOTION_DONE) {
+                locateHole(); 
+                hole_located = 1;
+                if (ball_located == 1) {
+                    sweep_mode = 4; //aka done
+                } else {
+                    sweep_mode = 1; //keep sweeping
+                }
+            }
+        break; 
+    case 4: //both are found!! 
+        stopRobot();
+        sweep_mode = 0; //not sure if we need this?
+        curr_state = HOME; 
+        break; 
+    }
     //Case 1: Both ball and hole are found, change RobotState
-    if (((ball_seen == 1) && (hole_seen== 1))) {
-        
-        
-        
-        
-        curr_state = HOME; 
-    }
-
-    //Case 2: 
-
-
-
-
-    if (centerBlob(col, ball_seen) == MOTION_DONE) {
-        locateBall(); 
-    }
+    // if (((ball_seen == 1) && (hole_seen== 1))) {
+    //     curr_state = HOME; 
+    // }
+    // //Case 2: 
+    // if (centerBlob(col, ball_seen) == MOTION_DONE) {
+    //     locateBall(); 
+    // }
     
-    if (((ball_seen == 1) && (hole_seen== 1)) || sweepState == MOTION_DONE) {
-        curr_state = HOME; 
-    }
+    // if (((ball_seen == 1) && (hole_seen== 1)) || sweepState == MOTION_DONE) {
+    //     curr_state = HOME; 
+    // }
 
-    if (ball_seen == 1) {
-        locateBall(); 
-        centerBlob(col, ball_seen); 
-    }
-    if (hole_seen == 1) {
-        centerBlob(col, hole_seen); 
-    }
+    // if (ball_seen == 1) {
+    //     locateBall(); 
+    //     centerBlob(col, ball_seen); 
+    // }
+    // if (hole_seen == 1) {
+    //     centerBlob(col, hole_seen); 
+    // }
    
-    int16_t sweepState = sweepStep();
-    //G: Case 1: Both ball and hole are found, or robot swept whole pen and did not find it
-    if (((ball_seen == 1) && (hole_seen== 1)) || sweepState == MOTION_DONE) {
-        curr_state = HOME; 
-    } else if (sweepState == MOTION_RUNNING) {
+    // int16_t sweepState = sweepStep();
+    // //G: Case 1: Both ball and hole are found, or robot swept whole pen and did not find it
+    // if (((ball_seen == 1) && (hole_seen== 1)) || sweepState == MOTION_DONE) {
+    //     curr_state = HOME; 
+    // } else if (sweepState == MOTION_RUNNING) {
 
 
-        return; 
-    } else if  (sweepState == MOTION_BLOCKED) { //G: TO FIX THIS, add obstacle avoidance 
-        curr_state = STOPPED; 
-    }
+    //     return; 
+    // } else if  (sweepState == MOTION_BLOCKED) { //G: TO FIX THIS, add obstacle avoidance 
+    //     curr_state = STOPPED; 
+    // }
 }
 
 void runRobotHome(void) {
