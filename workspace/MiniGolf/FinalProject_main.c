@@ -575,7 +575,10 @@ __interrupt void cpu_timer0_isr(void) {
         RobotStateLEDDisplayCount++;
     } else if (ReadPushButtons() == 0x1) {
         SetLEDsAsBits(numRXB);  //figure out Camera TX issue??
+    } else if (ReadPushButtons() == 0x2) { //G: Initial state is stopped, via PB3
+            curr_state = STOPPED; 
     } else {
+        //curr_state = SWEEP; 
         displayLEDletter(ReadPushButtons());
     }
 
