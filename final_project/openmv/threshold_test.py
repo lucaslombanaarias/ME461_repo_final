@@ -14,8 +14,8 @@ import math
 # Color Tracking Thresholds (L Min, L Max, A Min, A Max, B Min, B Max)
 # The below thresholds track in general red/green things. You may wish to tune them...
 thresholds = [
-    (30, 100, 15, 127, 15, 127),  # generic_red_thresholds
-    (10, 80, -85, -40, 35, 60)  # Green Golf Ball
+    (30, 100, 20, 127, -30, 127),  # Pink Hole v1
+    (10, 80, -86, -22, 14, 60)  # Green Golf Ball v2
 ]
 # You may pass up to 16 thresholds above. However, it's not really possible to segment any
 # scene with 16 thresholds before color thresholds start to overlap heavily.
@@ -25,7 +25,7 @@ csi0.reset()
 csi0.pixformat(csi.RGB565)
 csi0.framesize(csi.QVGA)
 csi0.snapshot(time=2000)
-csi0.auto_gain(False)  # must be turned off for color tracking
+csi0.auto_gain(False, gain_db=15.4801)  # must be turned off for color tracking
 csi0.auto_whitebal(False)  # must be turned off for color tracking
 clock = time.clock()
 
