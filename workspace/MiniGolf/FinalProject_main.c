@@ -287,7 +287,7 @@ void resetPose(void); //set the robot's position to (x_start, y_start) facing +x
 void driveHeading(float heading, float speed); //drive forward while steering to hold a heading
 int16_t turnTo(float heading); //turn in place to face a heading; DONE when lined up
 int16_t driveToWall(float heading, float speed, float stop_mm); //drive straight until the front wall is stop_mm away; DONE there
-int16_t uTurn(float lane_heading, int16_t left, float lane_w); //end-of-lane turn: 90 deg, shift one lane, 90 deg; BLOCKED if no room
+int16_t uTurn(float lane_heading, float lane_w); //end-of-lane turn: 90 deg, shift one lane, 90 deg; BLOCKED if no room
 int16_t goToPoint(float xg, float yg, float speed); //turn toward (xg, yg) and drive there; DONE within goal_tol, BLOCKED by a wall
 float setupPoint(); //math only: spot 'back' m behind the ball, facing the hole, into setup_x/y/h; 0 if too close to a wall
 int16_t sweepStep(void); //lawnmower sweep of the arena, one step per tick; DONE when covered
@@ -1459,23 +1459,28 @@ float distToWallAhead(float a) {
     return y;                                 //facing -y: the y = 0 wall
 }
 
-//U-turn + lane shift, keeping the end wall on the robot's right so the right sensor re-zeros x and
-//bearing at every wall: pivot CCW 90, drive lane_w (forward if the next lane is left of lane_heading,
-//in reverse if right), pivot CCW 90 more. DONE facing back down the new lane.
+//U-turn + lane shift: pivot 90 toward the next lane (CCW on even lanes, CW on odd lanes),
+//drive forward lane_w, pivot 90 more the same way. DONE facing back down the new lane.
+//Always slides forward so the camera stays at the front (before, right U-turns slid in reverse to keep
+//the end wall on the right sensor). Right U-turns now have the end wall on the left, so only left
+//U-turns re-zero from the right sensor during the slide; the front-wall re-zero still runs at every wall.
 //BLOCKED if odometry says less than half a lane of room is left (area covered).
-//Inputs: lane_heading (rad), left (1/0), lane_w (m)
+//Inputs: lane_heading (rad), lane_w (m), lane (global: which way to turn)
 //Outputs: Vref, turn; returns RUNNING / DONE / BLOCKED
-int16_t uTurn(float lane_heading, int16_t left, float lane_w) {
-    // float h = lane_heading; 
-
-    // if ((lane % 2) == 0) {
-    //     h = h - HALFPI; 
-    // } else {
-    //     h += HALFPI; 
-    // }
-    
-    float h = lane_heading + HALFPI; //heading during the shift
+int16_t uTurn(float lane_heading, float lane_w) {
+    float h; //heading during the shift: toward the next lane
     float dx, dy;
+    int16_t left; //1 = next lane is to the left
+    if ((lane % 2) == 0) {
+        left = 1; //even lanes face +x, next lane is +y = left
+    } else {
+        left = 0; //odd lanes face -x, next lane is +y = right
+    }
+    if (left == 1) {
+        h = lane_heading + HALFPI; //next lane is to the left: turn CCW
+    } else {
+        h = lane_heading - HALFPI; //next lane is to the right: turn CW
+    }
     //uTurn() runs once per 4 ms tick and can't wait inside (that would freeze the robot), so uturn_phase
     //remembers which step we're on between calls, like curr_state for the main states:
     //0 = turn 90 deg, 1 = slide over one lane, 2 = turn 90 deg more. Returns RUNNING until step 2 finishes.
@@ -1485,30 +1490,30 @@ int16_t uTurn(float lane_heading, int16_t left, float lane_w) {
             //BLOCKED if less than half a lane of room is left = the whole arena is covered.
         if (turnTo(h) == MOTION_DONE) {
             uturn_x = x; uturn_y = y; rw_on = 0;
-            uturn_len = clampf(distToWallAhead(left ? h : h + PI) - 0.25, 0.0, lane_w); //stay 0.25 m off the side wall
+            uturn_len = clampf(distToWallAhead(h) - 0.25, 0.0, lane_w); //stay 0.25 m off the side wall
             if (uturn_len < 0.5*lane_w) return MOTION_BLOCKED;
             uturn_phase = 1;
         }
         break;
-    case 1: //slide over one lane at half speed (forward if the next lane is to the left, reverse if right),
-            //fixing position/bearing from the right wall on the way. Stop and go to step 2 once we've moved
+    case 1: //slide forward over one lane at half speed, fixing position/bearing from the end wall on the
+            //way if it is on the right (left U-turns only). Stop and go to step 2 once we've moved
             //uturn_len from the start point, or if the front wall gets closer than wall_stop_mm.
-        rezeroRightWall(h, clampf(0.8*uturn_len, 0.1, 0.25)); //short last shift -> shorter fit
+        if (left) rezeroRightWall(h, clampf(0.8*uturn_len, 0.1, 0.25)); //short last shift -> shorter fit
         dx = x - uturn_x;
         dy = y - uturn_y;
         //stop sliding if EITHER:
         //- moved uturn_len from the start: sqrt(dx^2 + dy^2) >= uturn_len
-        //- OR, only when sliding forward: the front wall is closer than wall_stop_mm (backup in case
-        //  odometry is off).
+        //- OR the front wall is closer than wall_stop_mm (backup in case odometry is off).
         //  distfront > 1.0 ignores 0 / glitch readings.
-        if (dx*dx + dy*dy >= uturn_len*uturn_len || (left && distfront > 1.0 && distfront < wall_stop_mm)) {
+        if (dx*dx + dy*dy >= uturn_len*uturn_len || (distfront > 1.0 && distfront < wall_stop_mm)) {
             stopRobot();
             uturn_phase = 2; //next tick starts the second 90 deg turn
         } else {
-            driveHeading(h, (left ? 0.5 : -0.5)*drive_speed);
+            driveHeading(h, 0.5*drive_speed);
         }
         break;
     default: //step 2, second turn: pivot to face back down the new lane (opposite the old lane).
+             //turnTo takes the short way, so this keeps turning the same way as step 0.
              //When lined up, reset to step 0 for the next U-turn and return DONE.
         if (turnTo(lane_heading + PI) == MOTION_DONE) { uturn_phase = 0; return MOTION_DONE; }
         break;
@@ -1625,7 +1630,7 @@ int16_t sweepStep(void) {
         if (++wall_wait >= 25) { rezeroFrontWall(h); rw_on = 0; sweep_phase = 2; } //after 100 ms: fix x from the wall, go to 2
         break;
     case 2: //U-turn into the next lane
-        r = uTurn(h, (lane % 2 == 0), lane_width);            //even lanes turn left, odd lanes turn right
+        r = uTurn(h, lane_width);                             //even lanes turn left, odd lanes turn right (uTurn checks lane)
         if (r == MOTION_DONE) { lane++; lane_y = y; sweep_phase = 0; } //done: next lane, back to 0
         else if (r == MOTION_BLOCKED) sweep_phase = 3;        //no room for another lane: go to 3
         break;

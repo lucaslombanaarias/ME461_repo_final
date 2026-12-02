@@ -71,7 +71,7 @@ In `workspace/MiniGolf/FinalProject_main.c` (Dan's final-project starter with ou
 | `turnTo(heading)` | Turns in place to face a direction | Within 3° for 100 ms | `MOTION_DONE` |
 | `driveToWall(heading, speed, stop_mm)` | Drives straight, slowing over the last 300 mm | Front wall is `stop_mm` away | `MOTION_DONE` |
 | `goToPoint(x, y, speed)` | Turns toward the point and drives there, slowing near it (doesn't avoid the ball yet) | Within `goal_tol` (5 cm) | `MOTION_DONE`, or `MOTION_BLOCKED` if something is within 100 mm in front |
-| `uTurn(lane_heading, left, lane_w)` | End-of-lane turn: 90°, slide over one lane, 90° | Facing back down the new lane | `MOTION_DONE`, or `MOTION_BLOCKED` if less than half a lane of room is left |
+| `uTurn(lane_heading, lane_w)` | End-of-lane turn: 90°, slide forward over one lane, 90° (left on even lanes, right on odd lanes, from `lane`) | Facing back down the new lane | `MOTION_DONE`, or `MOTION_BLOCKED` if less than half a lane of room is left |
 | `sweepStep()` | Whole lawnmower sweep: drive lane → stop + re-zero on the wall → U-turn → next lane. Call `sweepReset()` once before the first `sweepStep()` (it sets the first lane line to the robot's current y; without it the robot steers toward y = 0). Stop calling `sweepStep()` to look at the ball, call it again to resume; `sweepReset()` also starts over | Arena covered (no room for another lane) | `MOTION_DONE` |
 | `stopRobot()` | Sets `Vref` and `turn` to 0 for this tick | Immediately | nothing (`void`) |
 
