@@ -9,8 +9,29 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 **Done:** 
 **Test results / evidence:** (numbers, photos, video links, commit hashes)
 **Next:** 
-**Emailed TAs + Dan:** yes / no / n/a (staffed)
 -->
+
+## 2026-12-02 — First robot tests: U-turns, camera script, sensors, wheel radius
+**Who:** Lucas
+**Where / staffed?:** ECEB / staffed (Neel saw)
+**Done:**
+- `uTurn()`: both U-turns now turn toward the next lane and slide forward, so the camera stays at the front. Before, every U-turn pivoted left, so on odd lanes the robot slid over in reverse with the camera at the back (done that way to keep the end wall on the right sensor). Now right U-turns only re-zero from the front wall. `uTurn()` works out which way to turn from `lane` instead of a `left` parameter.
+- Found why the RedBoard never saw the ball: the camera was still running Dan's starter script from Nov 25, whose `threshold1` is an orange-red range, not green. Put Nick's newest thresholds into `openmv/main.py` (green ball v2 as threshold1, pink hole v1 as threshold2, gain 15.48; they were only in `threshold_test.py`) and loaded it on the camera.
+- Distance sensors: both read about 25 mm too long, so `sensor_bias_mm = 25` is taken off both. The right sensor points about 45° right of straight ahead, so its reading is multiplied by sin(45°) to get the sideways distance to the wall (`right_sensor_angle`). Measured offsets: front sensor 2 in ahead of the axle (`front_sensor_offset = 0.051`), right sensor 4 in right of center and in line with the axle (`right_sensor_offset = 0.1016`).
+- GUI default robot IP changed to 192.168.1.60. Removed the old `MiniGolf_main.c` (still in git history).
+
+**Test results / evidence:** Commits 4d2d96d (U-turn), 8008787 (camera, sensors, GUI IP). Videos of the U-turns before and after the fix.
+- U-turns: before the fix, every other U-turn slid in reverse; after, both slide forward with the camera in front.
+- Camera: in the OpenMV IDE the green ball held in front of the camera gets a box. On the RedBoard: `Ball: seen 1`, area 3000–3300, col about 190, row about 157. Ball taken away: `seen 0`. `Hole: seen` stayed 0 the whole time.
+- Heading: turning the robot left (CCW) by hand makes yaw and bearing go up, as the code expects.
+- Distance sensors (measured along each sensor's beam): 254 mm read as 280 mm, 356 mm read as 380 mm, same for both sensors.
+- Wheel radius push test (battery off, USB on): pushed 32 in (0.813 m). `x` went 0.15 to 0.95 (0.80 m); wheel angles Left 13.478, Right 13.434 rad. That gives a 0.0604 m radius vs the 0.0595 m in the code (1.5%), so we kept 0.119/2. `y` went from 0.15 to 0.43 during the push even though bearing stayed about -0.03; not explained yet (robot was in SWEEP, so the wall re-zero may have changed it).
+- Camera turn direction (wheels off the ground): the robot turns toward the ball, so `Kcam` stays 0.002.
+- Sweep on the floor: stops 8–10 in from the end wall (`wall_stop_mm` = 250 mm), U-turns cleanly, lanes look good.
+- Sweep with the ball on the floor: the robot drove past without stopping for it.
+- Wi-Fi: `ping 192.168.1.60` timed out because the laptop was on IllinoisNet, not the lab router.
+
+**Next:** with the robot stopped on the floor, check ball detection at 0.3, 0.6, 1 and 1.5 m (seen and row) to find why the sweep misses it; new camera mount CAD angled more toward the floor, then calibrate `cam_row0`, `cam_k`, `cam_offset`, re-check the thresholds and `lane_width`; measure `x_start`/`y_start`; connect the GUI on the lab router (flash build, telnet, `tcpPYCOM`); re-check the `y` jump with the robot in STOPPED; write HOME and make POSITION step through its moves.
 
 ## 2026-12-01 — Camera color thresholds
 **Who:** Nick
@@ -23,7 +44,6 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 
 **Test results / evidence:** Commits 923cb79, 5f540ab, 97d76db. No detection results recorded.
 **Next:** load `openmv/main.py` on the camera; tune the red (hole) threshold, which is still the OpenMV example value; check the ball threshold with the fixed gain (`gain_db=11.4801`) that `main.py` uses.
-**Emailed TAs + Dan:** not recorded
 
 ## 2026-12-01 — Stop button (Grace's "wait state")
 **Who:** Grace
@@ -35,7 +55,6 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 
 **Test results / evidence:** Commit 723e3ee. No robot tests recorded.
 **Next:** decide on a start button so the car waits after it is set down.
-**Emailed TAs + Dan:** not recorded
 
 ## 2026-12-01 — goToPoint stops circling the goal
 **Who:** Lucas
@@ -45,7 +64,6 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 
 **Test results / evidence:** Commit c587fb3. No robot tests yet.
 **Next:** tune `goal_near` and `goal_tol` on the robot.
-**Emailed TAs + Dan:** not recorded
 
 ## 2026-11-30 (late) — Merged Grace's sweep sub-states, fixed it to compile
 **Who:** Lucas
@@ -58,7 +76,6 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 
 **Test results / evidence:** Commits 7fd45f2 (merge), 38c1525. No robot tests yet.
 **Next:** robot-test the sweep on its own; write the HOME state; make POSITION step through its moves over several ticks.
-**Emailed TAs + Dan:** not recorded
 
 ## 2026-11-30 (late) — Sweep sub-states using the motion functions
 **Who:** Grace
@@ -74,7 +91,6 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 
 **Test results / evidence:** Commits 766b189, f9a877f. Did not compile as pushed (fixed in 38c1525). No robot tests recorded.
 **Next:** test the sweep on the robot.
-**Emailed TAs + Dan:** not recorded
 
 ## 2026-11-30 — Merged everyone's code, combined with Dan's starter, camera locate, GUI
 **Who:** Lucas
@@ -89,7 +105,6 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 
 **Test results / evidence:** Commits 45e7c10, 57240bd, 9006b0a, 585eac1, 9c350d1. CCS RAM build: 0 errors, 3 warnings. No robot tests yet.
 **Next:** 1 m push test to check the wheel radius; measure `cam_row0`, `cam_k`, `cam_offset` and the sensor offsets on the robot; check the `Kcam` turn sign; fix the sweep's 180° check and its camera check (the sweep never sees the ball/hole flags); write the HOME state; make POSITION step through its moves over several ticks; try the GUI on the robot.
-**Emailed TAs + Dan:** n/a (staffed)
 
 ## 2026-11-30 — Sweep drive/turn steps, Dan's starter files, OpenMV script
 **Who:** Grace
@@ -102,7 +117,6 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 
 **Test results / evidence:** Commits f89af89, 62c16df, 6351fc9.
 **Next:** tune the turn speed and `wallThreshold` on the robot; fix the 180° check (the starting bearing is reset every tick).
-**Emailed TAs + Dan:** n/a (staffed)
 
 ## 2026-11-29 — Position state and push
 **Who:** Simi
@@ -115,7 +129,6 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 
 **Test results / evidence:** Commit 2a7b747 (branch `simi`, merged Nov 30). No robot tests recorded.
 **Next:** make the position state wait for each move to finish before starting the next; set the push speed from the hole-to-ball distance.
-**Emailed TAs + Dan:** not recorded
 
 ## 2026-11-24/25 — Motion code pushed, OpenMV link, camera read
 **Who:** Lucas
@@ -129,7 +142,6 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 
 **Test results / evidence:** Commits 7bc2349 and 972cd82. No robot tests yet.
 **Next:** camera turn-to-center and ball/hole (x, y) from the camera row; measure the camera constants on the robot; GUI map; calibrate Rwh and Wr and the sensor offsets; robot-test driveToWall → uTurn → sweepStep; Grace hooks sweepStep() into the SWEEP state.
-**Emailed TAs + Dan:** no
 
 ## 2026-11-21 — Sweep driving code
 **Who:** Grace
@@ -141,7 +153,6 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 
 **Test results / evidence:** Commit 82f0841 (branch `grace`, merged Nov 30). No robot tests recorded.
 **Next:** find the speed and turn values for a 180° turn by trial and error in lab.
-**Emailed TAs + Dan:** not recorded
 
 ## 2026-11-17 — Motion primitives, wall re-zero
 **Who:** Lucas
@@ -162,7 +173,6 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 
 **Test results / evidence:** Commit 352d93e.
 **Next:** use the blob data in the sweep to stop and locate the ball and hole.
-**Emailed TAs + Dan:** not recorded
 
 ## 2026-11-15 — Lab 6 code moved in, sweep plan
 **Who:** Simi, Grace
@@ -173,7 +183,6 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 
 **Test results / evidence:** Commits 020b4f1 (Simi), 356218a (Grace).
 **Next:** sweep driving code; receive the camera data.
-**Emailed TAs + Dan:** not recorded
 
 ## 2026-11-12 — State machine skeleton
 **Who:** Grace
@@ -181,7 +190,6 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 **Done:** Added the `RobotState` type (SWEEP, HOME, POSITION), `curr_state`, and empty `runRobotSweep()`, `runRobotHome()` and `runRobotPosition()` functions to `MiniGolf_main.c`.
 **Test results / evidence:** Commit dbe2e47.
 **Next:** fill in the sweep.
-**Emailed TAs + Dan:** not recorded
 
 ## 2026-11-11 — Pitch
 **Who:** Simi, Grace, Lucas, Nick
