@@ -128,4 +128,4 @@ git push origin main
 
 ## Progress records
 
-Individual effort is a big part of the grade. When you work outside staffed hours, add a dated entry to [`progress_log.md`](progress_log.md) and email the TAs and Dan a short summary of it.
+Individual effort is a big part of the grade. Add a dated entry to [`progress_log.md`](progress_log.md) for each work session.
