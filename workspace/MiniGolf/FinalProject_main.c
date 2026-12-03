@@ -240,8 +240,8 @@ float right_sensor_offset = 0.1016; //right sensor right of robot center (m), me
 //LLA: distance sensor corrections, measured Dec 2
 float right_sensor_angle = 0.7854;  //right sensor points this far right of straight ahead (rad): 45 deg
 float sensor_bias_mm = 25.0;        //both sensors read this much too long: 280 mm at 10 in (+26), 380 mm at 14 in (+24)
-float x_start = 0.15;         //start pose of robot center (m), MEASURE
-float y_start = 0.15;
+float x_start = 0.20;         //start pose of robot center (m)
+float y_start = 0.20;
 float bearing_offset = 0.0; //added to odometry bearing; set by pose reset and wall re-zero
 float setup_x = 0.0;  //setupPoint() writes the spot to stand (m) here
 float setup_y = 0.0;
