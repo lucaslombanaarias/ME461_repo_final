@@ -63,16 +63,14 @@ In `workspace/MiniGolf/FinalProject_main.c` (Dan's final-project starter with ou
 
 - `MOTION_RUNNING`: not there yet, call it again next tick
 - `MOTION_DONE`: finished and stopped, move to the next step
-- `MOTION_BLOCKED`: can't finish (wall in the way / no room), robot stopped
+- `MOTION_BLOCKED`: can't finish (wall in the way), robot stopped
 
 | Function | What it does | Finishes when | Returns |
 |---|---|---|---|
 | `driveHeading(heading, speed)` | Drives while steering to hold a direction; pivots in place first if more than ~30° off | Never: "keep going this way" has no end, so the caller decides when to stop | nothing (`void`) |
 | `turnTo(heading)` | Turns in place to face a direction | Within 3° for 100 ms | `MOTION_DONE` |
-| `driveToWall(heading, speed, stop_mm)` | Drives straight, slowing over the last 300 mm | Front wall is `stop_mm` away | `MOTION_DONE` |
 | `goToPoint(x, y, speed)` | Turns toward the point and drives there, slowing near it (doesn't avoid the ball yet) | Within `goal_tol` (5 cm) | `MOTION_DONE`, or `MOTION_BLOCKED` if something is within 100 mm in front |
-| `uTurn(lane_heading, lane_w)` | End-of-lane turn: 90°, slide forward over one lane, 90° (left on even lanes, right on odd lanes, from `lane`) | Facing back down the new lane | `MOTION_DONE`, or `MOTION_BLOCKED` if less than half a lane of room is left |
-| `sweepStep()` | Whole lawnmower sweep: drive lane → stop + re-zero on the wall → U-turn → next lane. Call `sweepReset()` once before the first `sweepStep()` (it sets the first lane line to the robot's current y; without it the robot steers toward y = 0). Stop calling `sweepStep()` to look at the ball, call it again to resume; `sweepReset()` also starts over | Arena covered (no room for another lane) | `MOTION_DONE` |
+| `sweepStep()` | Whole lawnmower sweep in six steps (`sweep_phase`): 0 drive the lane to the wall (slowing over the last 300 mm) → 1 stop + re-zero on the wall → 2 turn 90° toward the next lane → 3 shift forward one lane → 4 turn 90° to face down the new lane → back to 0, or 5 done. Turns left on even lanes, right on odd lanes. Call `sweepReset()` once before the first `sweepStep()` (it sets the first lane line to the robot's current y; without it the robot steers toward y = 0). Stop calling `sweepStep()` to look at the ball, call it again to resume; `sweepReset()` also starts over | Arena covered (no room for another lane) | `MOTION_DONE` |
 | `stopRobot()` | Sets `Vref` and `turn` to 0 for this tick | Immediately | nothing (`void`) |
 
 `setupPoint()` doesn't move the robot: from `ball_x`, `ball_y`, `hole_x`, `hole_y` it computes the spot 9 in behind the ball (on the hole → ball line) into `setup_x`, `setup_y`, and the heading that faces the hole into `setup_h`. It returns the hole-to-ball distance (m).

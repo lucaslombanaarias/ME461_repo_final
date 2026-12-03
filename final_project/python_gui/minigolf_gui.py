@@ -44,7 +44,7 @@ SEND_FIELDS = [
     ("wall_stop_mm", 0.0),
 ]
 RECV_NAMES = ["x (m)", "y (m)", "bearing (deg)", "ball x", "ball y", "hole x", "hole y", "status"]
-SWEEP_PHASES = {0: "lane", 1: "wall re-zero", 2: "U-turn", 3: "done"}
+SWEEP_PHASES = {0: "lane", 1: "wall re-zero", 2: "turn to next lane", 3: "lane shift", 4: "turn down new lane", 5: "done"}
 MAX_PATH = 20000
 
 
