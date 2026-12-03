@@ -5,15 +5,15 @@ csi0.reset()
 csi0.pixformat(csi.RGB565)
 csi0.framesize(csi.QVGA)
 csi0.snapshot(time=2000)
-csi0.auto_gain(False, gain_db=11.4801)
+csi0.auto_gain(False, gain_db=15.4801)  # NK: gain Nick tuned the thresholds at (threshold_test.py)
 csi0.auto_whitebal(False)
 
 lcd = display.SPIDisplay()
 
 uart = pyb.UART(3)
 uart.init(115200, bits=8, parity=None)
-threshold1 = (10, 80, -85, -40, 35, 60)  # NK: green golf ball
-threshold2 = (30, 100, 15, 127, 15, 127) # NK: general red blob (hole)
+threshold1 = (10, 80, -86, -22, 14, 60)   # NK: green golf ball v2 (ball, must stay threshold1)
+threshold2 = (30, 100, 20, 127, -30, 127) # NK: pink hole v1 (hole, must stay threshold2)
 # Packets to Send
 blob_packet = '<fff'
 

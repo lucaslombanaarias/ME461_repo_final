@@ -235,8 +235,11 @@ float lane_width = 0.30;     //lane spacing (m), set from the camera footprint
 float wall_stop_mm = 250.0;   //stop this far from the front wall (mm)
 float goal_tol = 0.05;        //goToPoint counts as arrived within this distance of the goal (m); raise if it drives back and forth at the goal, lower for more precise stops
 float goal_near = 0.12;       //goToPoint stops steering and drives straight in within this distance of the goal (m); raise if it still circles the goal, lower if it stops off to the side of it
-float front_sensor_offset = 0.10;  //front sensor ahead of robot center (m), MEASURE
-float right_sensor_offset = 0.09;  //right sensor right of robot center (m), MEASURE
+float front_sensor_offset = 0.051; //front sensor ahead of robot center (m), measured Dec 2: 2 in
+float right_sensor_offset = 0.1016; //right sensor right of robot center (m), measured Dec 2: 4 in
+//LLA: distance sensor corrections, measured Dec 2
+float right_sensor_angle = 0.7854;  //right sensor points this far right of straight ahead (rad): 45 deg
+float sensor_bias_mm = 25.0;        //both sensors read this much too long: 280 mm at 10 in (+26), 380 mm at 14 in (+24)
 float x_start = 0.15;         //start pose of robot center (m), MEASURE
 float y_start = 0.15;
 float bearing_offset = 0.0; //added to odometry bearing; set by pose reset and wall re-zero
@@ -980,13 +983,15 @@ __interrupt void SWI_isr(void) {
     VRightK = VRightK * Rwh; // meters per second
 
     //distance sensors (mm). Bad reading = max distance
+    //LLA: both read about sensor_bias_mm too long (measured Dec 2 at 10 in and 14 in), so take it off. The right sensor
+    //LLA: points right_sensor_angle off straight ahead, so the wall's sideways distance is the reading x sin(angle)
     if (measure_status_1 == 0) {
-        distright = dis_1;
+        distright = (dis_1 - sensor_bias_mm)*sin(right_sensor_angle); //sideways distance from the right sensor to the wall
     } else {
         distright = 1400;
     }
     if (measure_status_3 == 0) {
-        distfront = dis_3;
+        distfront = dis_3 - sensor_bias_mm;
     } else {
         distfront = 1400;
     }

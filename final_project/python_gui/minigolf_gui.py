@@ -26,7 +26,7 @@ import matplotlib.animation as animation
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 
-HOST = sys.argv[1] if len(sys.argv) > 1 else '192.168.1.59'
+HOST = sys.argv[1] if len(sys.argv) > 1 else '192.168.1.60'
 PORT = 10001
 ARENA = 3.6576  # 12 ft (m)
 

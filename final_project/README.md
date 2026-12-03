@@ -59,7 +59,7 @@ Open: moving around the ball if it's in the sweep path and the hole hasn't been 
 
 ## Motion functions
 
-In `workspace/MiniGolf/FinalProject_main.c` (Dan's final-project starter with our MiniGolf code moved in; `MiniGolf_main.c` is kept for reference but excluded from the CCS build). Each one is called once per 4 ms SWI tick from a state and sets `Vref`/`turn` for that tick only; it never waits inside (that would freeze the robot). Most return a status each tick:
+In `workspace/MiniGolf/FinalProject_main.c` (Dan's final-project starter with our MiniGolf code moved in; the old `MiniGolf_main.c` has been deleted, it is still in the git history). Each one is called once per 4 ms SWI tick from a state and sets `Vref`/`turn` for that tick only; it never waits inside (that would freeze the robot). Most return a status each tick:
 
 - `MOTION_RUNNING`: not there yet, call it again next tick
 - `MOTION_DONE`: finished and stopped, move to the next step
