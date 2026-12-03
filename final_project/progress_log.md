@@ -11,7 +11,7 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 **Next:** 
 -->
 
-## 2026-12-02 — First robot tests: U-turns, camera script, sensors, wheel radius
+## 2026-12-02 — First robot tests: U-turns, camera script, sensors, wheel radius, GUI over Wi-Fi, arena size
 **Who:** Lucas
 **Where / staffed?:** ECEB / staffed (Neel saw)
 **Done:**
@@ -19,8 +19,12 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 - Found why the RedBoard never saw the ball: the camera was still running Dan's starter script from Nov 25, whose `threshold1` is an orange-red range, not green. Put Nick's newest thresholds into `openmv/main.py` (green ball v2 as threshold1, pink hole v1 as threshold2, gain 15.48; they were only in `threshold_test.py`) and loaded it on the camera.
 - Distance sensors: both read about 25 mm too long, so `sensor_bias_mm = 25` is taken off both. The right sensor points about 45° right of straight ahead, so its reading is multiplied by sin(45°) to get the sideways distance to the wall (`right_sensor_angle`). Measured offsets: front sensor 2 in ahead of the axle (`front_sensor_offset = 0.051`), right sensor 4 in right of center and in line with the axle (`right_sensor_offset = 0.1016`).
 - GUI default robot IP changed to 192.168.1.60. Removed the old `MiniGolf_main.c` (still in git history).
+- Start pose changed to `x_start = y_start = 0.20` m so lane 0 runs further from the right wall (it was driving too close).
+- Fixed the robot "jumping south" on the GUI map: near the end of a lane the 45° right sensor sees the end wall ahead, and the right-wall re-zero used that as the side wall and reset `y` (up to 0.4 m). Now a right-sensor reading is skipped if it is more than `rw_gate` (0.15 m) from where odometry says the side wall is.
+- Measured the arena: 125 in (3.175 m) along the lanes and 11 ft (3.353 m) across, not 12 ft square. The code now uses `ARENA_X` and `ARENA_Y` instead of one `ARENA_SIZE`, and the GUI map draws the same rectangle.
+- `maxLane` from 5 to 8 so the sweep reaches the far corner and covers the whole arena.
 
-**Test results / evidence:** Commits 4d2d96d (U-turn), 8008787 (camera, sensors, GUI IP). Videos of the U-turns before and after the fix.
+**Test results / evidence:** Commits 4d2d96d (U-turn), 8008787 (camera, sensors, GUI IP), c309dde (start pose), 3b8b3d5 (re-zero fix, `maxLane` 7), 60c7f2a (arena size, `maxLane` 8). Videos of the U-turns before and after the fix; photos of the GUI maps.
 - U-turns: before the fix, every other U-turn slid in reverse; after, both slide forward with the camera in front.
 - Camera: in the OpenMV IDE the green ball held in front of the camera gets a box. On the RedBoard: `Ball: seen 1`, area 3000–3300, col about 190, row about 157. Ball taken away: `seen 0`. `Hole: seen` stayed 0 the whole time.
 - Heading: turning the robot left (CCW) by hand makes yaw and bearing go up, as the code expects.
@@ -29,9 +33,11 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 - Camera turn direction (wheels off the ground): the robot turns toward the ball, so `Kcam` stays 0.002.
 - Sweep on the floor: stops 8–10 in from the end wall (`wall_stop_mm` = 250 mm), U-turns cleanly, lanes look good.
 - Sweep with the ball on the floor: the robot drove past without stopping for it.
-- Wi-Fi: `ping 192.168.1.60` timed out because the laptop was on IllinoisNet, not the lab router.
+- GUI sweep, 5 lanes: the robot physically swept well, but the map showed the robot jumping south near the ends of lanes (e.g. lane 2 at y ≈ 1.0 snapped to ≈ 0.55), and lanes ended at x ≈ 2.8 on a 12 ft map.
+- GUI sweep after the re-zero fix, 7 lanes: clean lanes with no jumps, ending at x ≈ 2.85 and reaching y ≈ 2.8, then stopped (status 40). One lane measured about 2.7 m on the floor, which matches 3.175 m − 0.30 m stop − 0.2 m start, so `x` was right and only the arena size was wrong.
+- Not tested yet: the 8-lane sweep with the measured arena size (60c7f2a).
 
-**Next:** with the robot stopped on the floor, check ball detection at 0.3, 0.6, 1 and 1.5 m (seen and row) to find why the sweep misses it; new camera mount CAD angled more toward the floor, then calibrate `cam_row0`, `cam_k`, `cam_offset`, re-check the thresholds and `lane_width`; measure `x_start`/`y_start`; connect the GUI on the lab router (flash build, telnet, `tcpPYCOM`); re-check the `y` jump with the robot in STOPPED; write HOME and make POSITION step through its moves.
+**Next:** run the 8-lane sweep with the arena-size build and check the last lane reaches the far corner; with the robot stopped on the floor, check ball detection at 0.3, 0.6, 1 and 1.5 m (seen and row) to find why the sweep misses it; new camera mount CAD angled more toward the floor, then calibrate `cam_row0`, `cam_k`, `cam_offset`, re-check the thresholds and `lane_width`; re-check the `y` jump from the push test with the robot in STOPPED; write HOME and make POSITION step through its moves.
 
 ## 2026-12-01 — Camera color thresholds
 **Who:** Nick
