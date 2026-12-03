@@ -249,7 +249,7 @@ float setup_h = 0.0;  //heading to face there (rad)
 int16_t wallfollow_on = 0;  //1 = old Lab 6 right-wall following (overwrites Vref/turn)
 int16_t sweep_phase = 0;    //sweep: 0 lane, 1 wall re-zero, 2 U-turn, 3 done
 int16_t lane = 0;        //sweep lane (even = +x, odd = -x) //This is laneNum
-int16_t maxLane = 5; //G: this limits the num of lanes in case sweep finds nothing
+int16_t maxLane = 7; //G: this limits the num of lanes in case sweep finds nothing
 
 extern float ball_x, ball_y, hole_x, hole_y; //Grace's globals (defined below SWI_isr), filled by vision
 //LLA: camera blobs, filled by readCamera() every tick. Image is 320 x 240 (QVGA), the OpenMV script (openmv/main.py) only looks at rows 120-239
@@ -1302,6 +1302,7 @@ float rw_d_start = 0.0;   //start of the bearing-fit window: wall distance there
 float rw_s_prev = 0.0;    //distance along the lane last tick (m)
 float rw_err_sum = 0.0;   //sum of (odometry bearing error x distance driven) over the window
 float rw_dist_sum = 0.0;  //distance driven over the window (m); rw_err_sum/rw_dist_sum = average bearing error
+float rw_gate = 0.15;     //right sensor reading must be within this of where odometry says the side wall is (m), else skipped
 
 //keep a number inside a range (e.g. cap the turn command)
 //Inputs: v, lo, hi
@@ -1588,10 +1589,14 @@ void rezeroRightWall(float heading, float win) {
     float r = heading - HALFPI;                    //direction the right sensor faces (90 deg right of heading)
     float s = x*cos(heading) + y*sin(heading);     //how far along the lane we are (m)
     float d, corr;
+    float wall_expect = distToWallAhead(r) - right_sensor_offset; //how far odometry says the side wall is from the sensor (m)
     //skip (and restart) if: no wall in range (0-500 mm), robot is turning (> ~6 deg off heading),
     //or the reading jumped > 50 mm (ball, gap, corner)
     if (distright < 1.0 || distright > 500.0 || fabs(wrapAngle(heading - bearing)) > 0.1
         || (rw_on && fabs(distright - rw_d) > 50.0)) { rw_on = 0; return; }
+    //LLA: the right sensor is angled 45 deg forward, so near the end of a lane it sees the end wall ahead,
+    //LLA: not the side wall. Skip readings more than rw_gate from where odometry says the side wall is
+    if (fabs(distright*0.001 - wall_expect) > rw_gate) { rw_on = 0; return; }
     if (rw_on == 0) {                              //first good tick: start tracking from here
         rw_on = 1;
         rw_d = distright; rw_d_start = distright; rw_s_start = s; rw_s_prev = s; rw_err_sum = 0.0; rw_dist_sum = 0.0;
