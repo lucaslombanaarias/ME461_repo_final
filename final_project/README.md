@@ -75,7 +75,7 @@ In `workspace/MiniGolf/FinalProject_main.c` (Dan's final-project starter with ou
 | `sweepStep()` | Whole lawnmower sweep: drive lane → stop + re-zero on the wall → U-turn → next lane. Call `sweepReset()` once before the first `sweepStep()` (it sets the first lane line to the robot's current y; without it the robot steers toward y = 0). Stop calling `sweepStep()` to look at the ball, call it again to resume; `sweepReset()` also starts over | Arena covered (no room for another lane) | `MOTION_DONE` |
 | `stopRobot()` | Sets `Vref` and `turn` to 0 for this tick | Immediately | nothing (`void`) |
 
-`setupPoint(ball_x, ball_y, hole_x, hole_y, back)` doesn't move the robot: it computes the spot `back` m behind the ball (on the hole → ball line) into `setup_x`, `setup_y`, and the heading that faces the hole into `setup_h`. It returns 1 if that spot is at least 0.25 m from every wall.
+`setupPoint()` doesn't move the robot: from `ball_x`, `ball_y`, `hole_x`, `hole_y` it computes the spot 9 in behind the ball (on the hole → ball line) into `setup_x`, `setup_y`, and the heading that faces the hole into `setup_h`. It returns the hole-to-ball distance (m).
 
 Example (in a state):
 
@@ -84,6 +84,29 @@ case HOME:
     if (goToPoint(x_start, y_start, drive_speed) == MOTION_DONE) curr_state = POSITION;
     break;
 ```
+
+### Tuning values
+
+Globals near the top of `FinalProject_main.c` (`Kct` is with the motion functions). The GUI can set the first six while driving, through slots 3–8 of the packet it sends; a box left at 0 keeps the current value.
+
+| Value | Default | What it is | Raise if | Lower if |
+|---|---|---|---|---|
+| `drive_speed` (GUI) | 0.25 m/s | Cruise speed | | |
+| `Kh` (GUI) | 0.6 | Heading gain: how hard it steers toward the target heading | It drifts off course | It wobbles side to side |
+| `turn_max` (GUI) | 0.25 m/s | Largest turn a motion function can command | Turns are too slow | It spins or overshoots |
+| `KPturn` (GUI) | 3.0 | Turn gain of the wheel PI: how hard the wheels correct to make the commanded turn | Turns lag | It wobbles |
+| `goal_tol` (GUI) | 0.05 m | `goToPoint` counts as arrived within this distance | It drives back and forth at the goal | Stops need to be more precise |
+| `wall_stop_mm` (GUI) | 250 mm | Sweep stops this far from the front wall | | |
+| `goal_near` | 0.12 m | `goToPoint` stops steering and drives straight in within this distance | It still circles the goal | It stops off to the side of the goal |
+| `Kct` | 2.0 | Sweep: how hard it steers back onto the lane line | Lanes drift | It snakes |
+| `cam_frames` | 3 | Camera packets in a row needed to change `ball_seen` / `hole_seen` | One bad frame still flips it | It reacts too slowly |
+| `Kcam` | 0.002 | `centerBlob` turn gain (m/s per column) | Centering is slow or stops short | It swings past center |
+| `cam_center_col` | 160 | Image column that is straight ahead of the robot | It ends up aimed right of the ball | It ends up aimed left |
+| `cam_deadband` | 6 columns | `centerBlob` counts as centered within this | It keeps hunting left/right | The aim needs to be more exact |
+| `cam_k` | 28 (placeholder) | `rowToDist` distance scale (m × rows) | Distances read too short | Distances read too long |
+| `cam_dist_max` | 2.0 m | Farthest distance `rowToDist` returns | Far balls all read the same distance | Far readings are too noisy |
+
+Measured Dec 2: arena 125 in × 11 ft (`ARENA_X`, `ARENA_Y`); front sensor 2 in ahead of robot center, right sensor 4 in right of it and angled 45°; both distance sensors read about 25 mm too long (280 mm at 10 in, 380 mm at 14 in), which is `sensor_bias_mm`. Not measured yet: `cam_row0`, `cam_k` (Lab 7 Ex 4) and `cam_offset`.
 
 ## Repo layout
 
