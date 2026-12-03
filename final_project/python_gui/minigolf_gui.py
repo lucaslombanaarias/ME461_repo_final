@@ -28,7 +28,8 @@ from matplotlib.figure import Figure
 
 HOST = sys.argv[1] if len(sys.argv) > 1 else '192.168.1.60'
 PORT = 10001
-ARENA = 3.6576  # 12 ft (m)
+ARENA_X = 3.175   # arena inside length along the lanes (m): 125 in
+ARENA_Y = 3.3528  # arena inside width across the lanes (m): 11 ft
 
 # (label, default), in the Lab 6 order the RedBoard reads them (fromPYvalues[0..7])
 SEND_FIELDS = [
@@ -99,10 +100,10 @@ class MiniGolfGUI:
         ax.set_title("Arena")
         ax.set_xlabel("x (m)")
         ax.set_ylabel("y (m)")
-        ax.set_xlim(-0.2, ARENA + 0.2)
-        ax.set_ylim(-0.2, ARENA + 0.2)
+        ax.set_xlim(-0.2, ARENA_X + 0.2)
+        ax.set_ylim(-0.2, ARENA_Y + 0.2)
         ax.set_aspect('equal')
-        ax.plot([0, ARENA, ARENA, 0, 0], [0, 0, ARENA, ARENA, 0], 'k-', lw=2)
+        ax.plot([0, ARENA_X, ARENA_X, 0, 0], [0, 0, ARENA_Y, ARENA_Y, 0], 'k-', lw=2)
         self.path_line, = ax.plot([], [], '-', lw=1, color='tab:blue', label='path')
         self.robot_dot, = ax.plot([], [], 'o', ms=10, color='tab:blue')
         self.robot_heading, = ax.plot([], [], '-', lw=3, color='tab:red')

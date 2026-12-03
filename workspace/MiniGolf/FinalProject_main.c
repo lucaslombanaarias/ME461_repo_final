@@ -225,7 +225,8 @@ int16_t pastRobotStateForLEDDisplay = 0;
 #define MOTION_RUNNING 0       //still moving, call it again next tick
 #define MOTION_DONE    1       //reached its goal and stopped, move on to the next step
 #define MOTION_BLOCKED 2       //wall in the way (go to point) / no room for another lane (sweep)
-#define ARENA_SIZE   3.6576  //12 ft (m)
+#define ARENA_X      3.175   //arena inside length along the lanes (m): 125 in, measured Dec 2
+#define ARENA_Y      3.3528  //arena inside width across the lanes (m): 11 ft, measured Dec 2
 
 //LLA: tuning values. GUI slots printPY3-8 set drive_speed, Kh, turn_max, KPturn, goal_tol, wall_stop_mm (0 = keep); the rest change here
 float drive_speed = 0.25;      //cruise speed (m/s)
@@ -249,7 +250,7 @@ float setup_h = 0.0;  //heading to face there (rad)
 int16_t wallfollow_on = 0;  //1 = old Lab 6 right-wall following (overwrites Vref/turn)
 int16_t sweep_phase = 0;    //sweep: 0 lane, 1 wall re-zero, 2 U-turn, 3 done
 int16_t lane = 0;        //sweep lane (even = +x, odd = -x) //This is laneNum
-int16_t maxLane = 7; //G: this limits the num of lanes in case sweep finds nothing
+int16_t maxLane = 8; //G: this limits the num of lanes in case sweep finds nothing
 
 extern float ball_x, ball_y, hole_x, hole_y; //Grace's globals (defined below SWI_isr), filled by vision
 //LLA: camera blobs, filled by readCamera() every tick. Image is 320 x 240 (QVGA), the OpenMV script (openmv/main.py) only looks at rows 120-239
@@ -1312,7 +1313,7 @@ float clampf(float v, float lo, float hi) { return (v < lo) ? lo : ((v > hi) ? h
 //Inputs: angle a (rad)
 //Outputs: same angle in -pi..pi
 float wrapAngle(float a) { while (a > PI) a -= TWOPI; while (a < -PI) a += TWOPI; return a; }
-//Wall re-zero: walls are at known spots (x or y = 0 or ARENA_SIZE), so a front/right sensor reading
+//Wall re-zero: walls are at known spots (x = 0 or ARENA_X, y = 0 or ARENA_Y), so a front/right sensor reading
 //tells us exactly where we are and fixes odometry drift. But the sensor may be seeing the ball
 //or a bad read, so only accept the measured value if it's within 0.5 m of odometry; else ignore it.
 //Inputs: now = current x or y, meas = value from the wall sensor (m)
@@ -1320,13 +1321,13 @@ float wrapAngle(float a) { while (a > PI) a -= TWOPI; while (a < -PI) a += TWOPI
 float snapToWall(float now, float meas) { return (fabs(meas - now) < 0.5) ? meas : now; }
 
 //fix x or y from a wall reading: the wall in direction a is d m from the robot center. Works out which
-//wall that is (walls are at x or y = 0 or ARENA_SIZE) and sets that coordinate through snapToWall
+//wall that is (walls are at x = 0 or ARENA_X, y = 0 or ARENA_Y) and sets that coordinate through snapToWall
 //Inputs: direction the sensor faces a (rad), wall to robot center d (m)
 //Outputs: x or y
 void fixFromWall(float a, float d) { //shared by rezeroFrontWall and rezeroRightWall
-    if (cos(a) > 0.7) x = snapToWall(x, ARENA_SIZE - d);       //facing +x: far x wall
+    if (cos(a) > 0.7) x = snapToWall(x, ARENA_X - d);          //facing +x: far x wall
     else if (cos(a) < -0.7) x = snapToWall(x, d);              //facing -x: x = 0 wall
-    else if (sin(a) > 0.7) y = snapToWall(y, ARENA_SIZE - d);  //facing +y: far y wall
+    else if (sin(a) > 0.7) y = snapToWall(y, ARENA_Y - d);     //facing +y: far y wall
     else y = snapToWall(y, d);                                 //facing -y: y = 0 wall
 }
 
@@ -1459,9 +1460,9 @@ int16_t driveUntil(float heading, float speed, float stop_mm) {
 //Inputs: direction a (rad)
 //Outputs: distance to that wall (m)
 float distToWallAhead(float a) {
-    if (cos(a) > 0.7) return ARENA_SIZE - x;  //facing +x: far x wall
+    if (cos(a) > 0.7) return ARENA_X - x;     //facing +x: far x wall
     if (cos(a) < -0.7) return x;              //facing -x: the x = 0 wall
-    if (sin(a) > 0.7) return ARENA_SIZE - y;  //facing +y: far y wall
+    if (sin(a) > 0.7) return ARENA_Y - y;     //facing +y: far y wall
     return y;                                 //facing -y: the y = 0 wall
 }
 
@@ -1563,7 +1564,7 @@ float setupPoint() {
     setup_x = ball_x + back*dx/d;              //from the ball, go 'back' m further in the hole->ball direction
     setup_y = ball_y + back*dy/d;              //(dx/d, dy/d is that direction with length 1)
     setup_h = atan2(-dy, -dx);              //heading pointing from the ball back toward the hole
-    //return (setup_x > 0.25 && setup_x < ARENA_SIZE - 0.25 && setup_y > 0.25 && setup_y < ARENA_SIZE - 0.25); //1 = fits, 0 = too close to a wall
+    //return (setup_x > 0.25 && setup_x < ARENA_X - 0.25 && setup_y > 0.25 && setup_y < ARENA_Y - 0.25); //1 = fits, 0 = too close to a wall
     return d; //hole to ball distance
 }
 
