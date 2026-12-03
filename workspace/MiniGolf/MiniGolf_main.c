@@ -198,6 +198,9 @@ float distfront = 0.0; //front sensor reading
 
 int16_t right_wall_follow = 0; //1 = follow right wall, 0 = turn left
 
+float max_speed = 2.0 //m/s
+float max_dist = 1; //m
+
 //our function predefinitions
 __interrupt void ADCA_ISR (void);
 void init_eQEPs(void);
@@ -1395,12 +1398,16 @@ void runRobotPosition(void) {
     //go to that position
     goToPoint(setup_x, setup_y, 0.25); 
 
-    //pi controller to achieve angle of ball in the center of the robot's camera
+    //rotate until ball in the center of the robot's camera
     turnTo(setup_h);
 
-    //push, depending on distance, max speed is 2
-    //float push_speed = holetoball_dist*(/2.0);
-    driveHeading(setup_h, 0.75);
+    //calculate speed based on how far the ball is 
+    float push_speed = holetoball_dist*(max_speed/max_dist);
+
+    //make sure not over max speed
+    push_speed = fmin(push_speed, max_speed);
+
+    driveHeading(setup_h, push_speed);
 
     //update state
     curr_state = 4; //stopped
