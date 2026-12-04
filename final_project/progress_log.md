@@ -11,6 +11,28 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 **Next:** 
 -->
 
+## 2026-12-03 — 8-lane sweep on the measured arena, motion code cleanup
+**Who:** Lucas
+**Where / staffed?:** ECEB / staffed (Neel and Dan saw)
+**Done:**
+- Ran the full 8-lane sweep with the measured arena size (yesterday's build, 60c7f2a) and watched it on the GUI map over Wi-Fi.
+- Started the stationary ball test (robot in STOPPED, ball on the floor, camera plugged into the OpenMV IDE) to find why the sweep drives past the ball. The distance test (0.3, 0.6, 1.0, 1.5 m) is not done yet.
+- Cleaned up the motion and camera code in `FinalProject_main.c`, with no change in behavior:
+  - `snapToWall` folded into `fixFromWall`; `motionTick` and `resetPose` folded into `SWI_isr`.
+  - `driveToWall`, `uTurn` and `rezeroFrontWall` folded into `sweepStep`, which is now one list of six steps (`sweep_phase` 0 to 5: lane, wait at wall, turn, shift a lane, turn, done). `uturn_phase` is gone.
+  - No `? :` ternaries, one statement per line, shorter comments, and every function has a short description with Inputs and Outputs.
+  - Removed the unused `driveUntil`, `wallfollow_on` and the leftover Lab 6 wall-follow variables.
+- README: new "Tuning values" table (what to raise or lower for each gain), and the motion table updated for the six-step sweep. GUI status labels updated for the six sweep steps.
+- Fixed two stale comments: `ball_col` / `ball_row` ranges now match the 320 x 240 image (rows 120-239), and `setupPoint` returns the hole-to-ball distance.
+
+**Test results / evidence:** Commits b1be40f (cleanup), 3b199a2 (comments), b470250 (sweep fold). Photo of the GUI map from the 8-lane sweep.
+- 8-lane sweep (60c7f2a): all 8 lanes straight, clean U-turns, lanes reach both end walls, and the map fills the measured arena with no jumps. A few odd steps near (0.3, 3.0) at the very end, where the robot runs out of room for another lane.
+- Camera: in the OpenMV IDE the ball on the floor gets a box.
+- Cleanup check on the PC: compiled with the CCS compiler (same 3 old warnings), and the old and new motion code gave identical results over 400,000 simulated ticks.
+- Sweep on the robot with the cleaned-up code (b470250): works, it does the sweep.
+
+**Next:** ball test at 0.3, 0.6, 1.0 and 1.5 m (seen and row) to find why the sweep misses it; new camera mount CAD angled more toward the floor, then calibrate `cam_row0`, `cam_k`, `cam_offset` and re-check the thresholds and `lane_width`; `runRobotPosition` runs for only one tick, so make it step through its moves (go to the setup point, turn, push); write `runRobotHome`; re-check the `y` jump from the Dec 2 push test with the robot in STOPPED.
+
 ## 2026-12-02 — First robot tests: U-turns, camera script, sensors, wheel radius, GUI over Wi-Fi, arena size
 **Who:** Lucas
 **Where / staffed?:** ECEB / staffed (Neel saw)
