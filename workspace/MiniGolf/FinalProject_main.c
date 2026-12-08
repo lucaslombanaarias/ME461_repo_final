@@ -1235,16 +1235,13 @@ void runRobotSweep(void) {
     // }
 }
 
+//LLA: check between the sweep and the push. Does not drive home: the sweep already fixes x and y from the walls
+//Inputs: none (uses ball_located, hole_located)
+//Outputs: Vref = turn = 0; curr_state = POSITION if both were found, STOPPED if not
 void runRobotHome(void) {
-
-
-
-    //avoid ball here 
-    //Get to home position (0,0) 
-    //optional: IF drift is terrible, run recalibration in bottom right corner (would have to clear any offsets obtained)
-                        // set (x = width/2, y = 0 )
-                        //backtrack to (0,0) position 
-    curr_state = 30; //change state to Position; 
+    stopRobot();
+    if (ball_located == 1 && hole_located == 1) curr_state = POSITION; //both found: go push
+    else curr_state = STOPPED; //can't line up a push without both
 }
 
 //G: posiiton to hit ball ------------------------------
