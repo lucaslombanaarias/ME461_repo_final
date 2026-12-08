@@ -11,6 +11,23 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 **Next:** 
 -->
 
+## 2026-12-08 — Found check between the sweep and the push, why the sweep misses the ball
+**Who:** Lucas
+**Where / staffed?:** home / outside staffed hours
+**Done:**
+- The `HOME` state is now `FOUND_CHECK` (`runRobotFoundCheck()`, still state 20). It goes to POSITION only if both the ball and the hole were located, and to STOPPED if not. Before, it was a placeholder that always went to POSITION, so a missing ball or hole would have been used as (0, 0).
+- Decided not to drive home before the push: the sweep already fixes its position from the walls, and the extra trip takes time and could hit the ball.
+- Moved Simi's push speed (depends on the ball-to-hole distance, up to 2 m/s) from the old `MiniGolf_main.c` to `FinalProject_main.c` and added a missing semicolon. Not committed yet.
+- README: ownership table and `goToPoint` example updated for `FOUND_CHECK`.
+- Looked into why the sweep drives past the ball even though the robot reacts to it when stationary. Two possible causes, neither tested yet:
+  - The camera script skips blobs under 200 pixels. Estimated from the ball size and a standard lens, that hides the ball past about 0.6 m.
+  - The code reacts to the ball only once per run (`ball_located`), so if it saw the ball before the sweep and was not reset, it drives past.
+- Grace's all-zero camera readings from Dec 7: the camera was not connected.
+
+**Test results / evidence:** Commits b505bef (found check), 7cf97d2 (rename), 1964ee3 (README). Compiled with the CCS compiler, no new warnings. Not run on the robot yet.
+
+**Next:** ball test at 0.3, 0.6, 1.0 and 1.5 m (seen and row), then the same for the hole, which has not been detected yet; use the rows to calibrate `cam_row0` and `cam_k`, and measure `cam_offset`; try a smaller blob limit with Nick if the ball is only seen up close; make POSITION step through its moves (Simi), starting with a lower `max_speed`; decide who writes driving around the ball.
+
 ## 2026-12-03 — 8-lane sweep on the measured arena, motion code cleanup
 **Who:** Lucas
 **Where / staffed?:** ECEB / staffed (Neel and Dan saw)
