@@ -1361,7 +1361,7 @@ void readCamera(void) {
         ball_age = 0;
         ball_area = fromCAMvaluesThreshold1[0];
         if (ball_area > 0.0) { //ball in this packet
-            ball_seen = 1;
+            //ball_seen = 1;
             ball_col = fromCAMvaluesThreshold1[1];
             ball_row = fromCAMvaluesThreshold1[2];
             if (ball_count < 1000) ball_count++; //capped so it can't overflow
@@ -1386,7 +1386,7 @@ void readCamera(void) {
         hole_age = 0;
         hole_area = fromCAMvaluesThreshold2[0];
         if (hole_area > 0.0) {
-            hole_seen = 1;
+            //hole_seen = 1;
             hole_col = fromCAMvaluesThreshold2[1];
             hole_row = fromCAMvaluesThreshold2[2];
             if (hole_count < 1000) hole_count++;
