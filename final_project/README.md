@@ -33,7 +33,7 @@ The robot car (car mode, two driven wheels + caster) lawnmower-sweeps a 12×12 f
 |------|-------|-------|
 | Vision | Nick | Color thresholding, tuning, sending the right data for the right colored objects |
 | Sweep + car position | Grace | Basic movement for sweeping (modifying Lab 6 code), calculating car position |
-| Camera data + locating | Lucas | Receiving OpenMV data, turning to and locating the ball and hole; once found, going home and correcting drift |
+| Camera data + locating | Lucas | Receiving OpenMV data, turning to and locating the ball and hole; correcting drift from the walls during the sweep; checking both were found before the push (`FOUND_CHECK` state) |
 | Setup + push | Simi | Best location + angle to hit the ball from, going there, motor commands to push it |
 
 Open: moving around the ball if it's in the sweep path and the hole hasn't been found yet.
@@ -78,8 +78,8 @@ In `workspace/MiniGolf/FinalProject_main.c` (Dan's final-project starter with ou
 Example (in a state):
 
 ```c
-case HOME:
-    if (goToPoint(x_start, y_start, drive_speed) == MOTION_DONE) curr_state = POSITION;
+case POSITION:
+    if (goToPoint(setup_x, setup_y, drive_speed) == MOTION_DONE) curr_state = STOPPED;
     break;
 ```
 
