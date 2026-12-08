@@ -18,9 +18,9 @@ threshold2 = (30, 100, 20, 127, -30, 127) # NK: pink hole v1 (hole, must stay th
 blob_packet = '<fff'
 
 # Setup RED LED for easier debugging
-red_led   = pyb.LED(1)
+red_led = pyb.LED(1)
 green_led = pyb.LED(2)
-blue_led  = pyb.LED(3)
+blue_led = pyb.LED(3)
 clock = time.clock()                # Create a clock object to track the FPS.
 framecount = 0
 toggle = 0
@@ -64,7 +64,7 @@ while True:
                 a = float(b.area)
                 x_cnt = float(b.cx)
                 y_cnt = float(b.cy)
-                #print(b.cx,b.cy)
+                # print(b.cx,b.cy)
                 img.draw_rectangle(b[0:4]) # rect on x,y,w,h
                 img.draw_cross((b.cx, b.cy))
             else:
@@ -118,5 +118,4 @@ while True:
         b = ustruct.pack(blob_packet, 0.0, 0.0, 0.0)
         uart.write(b)
     #roi is left, top, width, height
-    lcd.write(img, roi=(96,80,128,160)) # display the image to lcd only middle 128 cols by 160 rows.
     #print(clock.fps())              # Note: OpenMV Cam runs about half as fast when connected

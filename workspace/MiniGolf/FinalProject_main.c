@@ -394,7 +394,6 @@ void main(void) {
     CpuTimer2Regs.TCR.all = 0x4000;
 
     init_serialSCIA(&SerialA, 115200);
-    init_serialSCIB(&SerialB, 115200);
 
     DELAY_US(10000);
 
@@ -496,6 +495,7 @@ void main(void) {
     PieCtrlRegs.PIEIER9.bit.INTx7 = 1; // Enable CANB
     CanbRegs.CAN_GLB_INT_EN.bit.GLBINT0_EN = 1; // Enable the CAN interrupt signal
 
+    init_serialSCIB(&SerialB, 115200);
     init_serialSCIC(&SerialC, 115200);
     init_serialSCID(&SerialD, 115200);
 
