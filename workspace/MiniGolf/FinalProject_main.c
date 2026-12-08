@@ -44,6 +44,8 @@ float adcd0volts = 0;
 float adcd1volts = 0;
 int32_t numADCDcalls = 0;
 
+int16_t frame_count = 0; 
+
 void setupSpib(void);
 
 int32_t song_index = 0;
@@ -507,34 +509,49 @@ void main(void) {
 
     // IDLE loop. Just sit and loop forever (optional):
     while (1) {
-        if (UARTPrint == 1) {
-            if (ReadPushButtons() == 0x0) {
-                serial_printf(&SerialA, "Ball: seen %d area %.0f col %.1f row %.1f\r\n", ball_seen, ball_area, ball_col, ball_row);
-                serial_printf(&SerialA, "Hole: seen %d area %.0f col %.1f row %.1f\r\n", hole_seen, hole_area, hole_col, hole_row);
-            } else if (ReadPushButtons() == 0x1) {
-                serial_printf(&SerialA,"%d, %d, %d    %d, %d,%d\n\r",accelx_raw,accely_raw,accelz_raw,gyrox_raw,gyroy_raw,gyroz_raw); 
-                serial_printf(&SerialA,"D1 %.3f D2 %.3f\n\r",RightDistance,FrontDistance);
-                serial_printf(&SerialA,"tilt %.3f gyro %.3f Left %.3f Right %.3f\n\r", tilt_value,gyro_value,LeftWheel,RightWheel);
-                serial_printf(&SerialA,"yaw for robot car %.3f\n\r", yaw);
-                serial_printf(&SerialA,"x %.2f y %.2f bearing %.2f state %d\n\r", x, y, bearing, (int16_t)curr_state);
-            } else if (ReadPushButtons() == 0x2) {
-                serial_printf(&SerialA,"ADCA2: %.3f ADCA3: %.3f\n\r", joy0, joy1);    
-                serial_printf(&SerialA,"28027ADC1Value: %d, 28027ADC2Value: %d\n\r", dan28027adc1, dan28027adc2);
-            } else if (ReadPushButtons() == 0x3) {
-                serial_printf(&SerialA,"PYReceive: %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f\n\r", printPY1, printPY2, printPY3, printPY4, printPY5, printPY6, printPY7, printPY8);
-            // } else if (ReadPushButtons() == 0x4) {
+        // G: debug code
+        // serial_printf(&SerialA, "Ball Flag: %d",NewCAMDataThreshold1); 
+        // serial_printf(&SerialA, "ball_seen: %d\r\n", ball_seen);
+        //serial_printf(&SerialA, "Frame: %d\r\n", frame_count);
 
-            } else if (ReadPushButtons() == 0x7) {
-                serial_printf(&SerialA,"Compass??????:%.3f mx:%.3f my:%.3f mz:%.3f\r\n",compass_angle,mx,my,mz);           
-            } else if (ReadPushButtons() == 0x8) {      
-                serial_printf(&SerialA, "D1 %ld D2 %ld\n\r", dis_1, dis_3);
-                serial_printf(&SerialA, " St1 %ld St2 %ld\n\r", measure_status_1, measure_status_3);
-            }
-            UARTPrint = 0;
-        }
 
+        //UARTPrint = 0;
+
+        //////TEMP
+        // if (ball_seen == 1) {
+        //     serial_printf(&SerialA, "Ball: seen %d area %.0f col %.1f row %.1f\r\n", ball_seen, ball_area, ball_col, ball_row);
+        // }
+        // if (hole_seen == 1) {
+        //     serial_printf(&SerialA, "Hole: seen %d area %.0f col %.1f row %.1f\r\n", hole_seen, hole_area, hole_col, hole_row);
+        // }
+        // if (UARTPrint == 1) {
+            
+        //     if (ReadPushButtons() == 0x0) {
+        //         serial_printf(&SerialA, "Ball: seen %d area %.0f col %.1f row %.1f\r\n", ball_seen, ball_area, ball_col, ball_row);
+        //         serial_printf(&SerialA, "Hole: seen %d area %.0f col %.1f row %.1f\r\n", hole_seen, hole_area, hole_col, hole_row);
+        //     } else if (ReadPushButtons() == 0x1) {
+        //         serial_printf(&SerialA,"%d, %d, %d    %d, %d,%d\n\r",accelx_raw,accely_raw,accelz_raw,gyrox_raw,gyroy_raw,gyroz_raw); 
+        //         serial_printf(&SerialA,"D1 %.3f D2 %.3f\n\r",RightDistance,FrontDistance);
+        //         serial_printf(&SerialA,"tilt %.3f gyro %.3f Left %.3f Right %.3f\n\r", tilt_value,gyro_value,LeftWheel,RightWheel);
+        //         serial_printf(&SerialA,"yaw for robot car %.3f\n\r", yaw);
+        //         serial_printf(&SerialA,"x %.2f y %.2f bearing %.2f state %d\n\r", x, y, bearing, (int16_t)curr_state);
+        //     } else if (ReadPushButtons() == 0x2) {
+        //         serial_printf(&SerialA,"ADCA2: %.3f ADCA3: %.3f\n\r", joy0, joy1);    
+        //         serial_printf(&SerialA,"28027ADC1Value: %d, 28027ADC2Value: %d\n\r", dan28027adc1, dan28027adc2);
+        //     } else if (ReadPushButtons() == 0x3) {
+        //         serial_printf(&SerialA,"PYReceive: %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f\n\r", printPY1, printPY2, printPY3, printPY4, printPY5, printPY6, printPY7, printPY8);
+        //     // } else if (ReadPushButtons() == 0x4) {
+
+        //     } else if (ReadPushButtons() == 0x7) {
+        //         serial_printf(&SerialA,"Compass??????:%.3f mx:%.3f my:%.3f mz:%.3f\r\n",compass_angle,mx,my,mz);           
+        //     } else if (ReadPushButtons() == 0x8) {      
+        //         serial_printf(&SerialA, "D1 %ld D2 %ld\n\r", dis_1, dis_3);
+        //         serial_printf(&SerialA, " St1 %ld St2 %ld\n\r", measure_status_1, measure_status_3);
+        //     }
+         //   UARTPrint = 0;
     }
-}
+    }
+
 
 // cpu_timer0_isr - CPU Timer0 ISR
 __interrupt void cpu_timer0_isr(void) {
@@ -1338,11 +1355,13 @@ void stopRobot(void) {
 //Outputs: ball_area, ball_col, ball_row, ball_seen and the same for hole; clears NewCAMDataThreshold1/2
 void readCamera(void) {
     //ball (Threshold1, ** header)
+    //frame_count++;
     if (NewCAMDataThreshold1 == 1) { //new ball packet
         NewCAMDataThreshold1 = 0;
         ball_age = 0;
         ball_area = fromCAMvaluesThreshold1[0];
         if (ball_area > 0.0) { //ball in this packet
+            ball_seen = 1;
             ball_col = fromCAMvaluesThreshold1[1];
             ball_row = fromCAMvaluesThreshold1[2];
             if (ball_count < 1000) ball_count++; //capped so it can't overflow
@@ -1367,6 +1386,7 @@ void readCamera(void) {
         hole_age = 0;
         hole_area = fromCAMvaluesThreshold2[0];
         if (hole_area > 0.0) {
+            hole_seen = 1;
             hole_col = fromCAMvaluesThreshold2[1];
             hole_row = fromCAMvaluesThreshold2[2];
             if (hole_count < 1000) hole_count++;
