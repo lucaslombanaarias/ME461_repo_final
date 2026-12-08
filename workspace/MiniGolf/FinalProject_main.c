@@ -283,14 +283,14 @@ void locateHole(void);
 //STATE MACHINE VARIABLES + FNs: --------------------
 typedef enum {
 	 SWEEP = 10,
-	 HOME = 20, 
+	 FOUND_CHECK = 20, 
 	 POSITION = 30,  
      STOPPED = 4,
 } RobotState;
 
 RobotState curr_state = SWEEP; // GC: Start at initial state 
 void runRobotSweep(void);
-void runRobotHome(void);
+void runRobotFoundCheck(void);
 void runRobotPosition(void);
 
 // adca1 pie interrupt
@@ -997,8 +997,8 @@ __interrupt void SWI_isr(void) {
         case SWEEP:
             runRobotSweep();
             break;
-        case HOME:
-            runRobotHome();
+        case FOUND_CHECK:
+            runRobotFoundCheck();
             break;
         case POSITION:
             runRobotPosition();
@@ -1117,7 +1117,7 @@ float ball_y = 0;
 /* G: (Reference)
     typedef enum {
         SWEEP = 10,
-        HOME = 20, 
+        FOUND_CHECK = 20, 
         POSITION = 30,  
         STOPPED = 4,
     } RobotState;
@@ -1195,7 +1195,7 @@ void runRobotSweep(void) {
     case 4: //both are found!! 
         stopRobot();
         sweep_mode = 0; //not sure if we need this?
-        curr_state = HOME; 
+        curr_state = FOUND_CHECK; 
         break; 
     case 5: //failed to find anything state
         stopRobot();
@@ -1238,7 +1238,7 @@ void runRobotSweep(void) {
 //LLA: check between the sweep and the push. Does not drive home: the sweep already fixes x and y from the walls
 //Inputs: none (uses ball_located, hole_located)
 //Outputs: Vref = turn = 0; curr_state = POSITION if both were found, STOPPED if not
-void runRobotHome(void) {
+void runRobotFoundCheck(void) {
     stopRobot();
     if (ball_located == 1 && hole_located == 1) curr_state = POSITION; //both found: go push
     else curr_state = STOPPED; //can't line up a push without both
