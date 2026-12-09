@@ -276,7 +276,7 @@ float ball_c = -0.0744;
 float hole_k = 6.363;        //hole distance = hole_k/cube root(area) + hole_c (m)
 float hole_c = -0.0777;
 float cam_dist_max = 2.0;    //farthest distance ballDist and holeDist return (m)
-float cam_offset = 0.051;    //point the distances were measured from, ahead of robot center (m). 2 in = front sensor
+float cam_offset = 0.051;    //distance (m) from robot center (wheel midpoint) forward to where the distances were measured. 0.051 m = 2 in = front sensor
 int16_t center_count = 0; //ticks in a row the blob has been centered
 
 //LLA: a state calls ONE of these per SWI tick (4 ms). Each sets Vref/turn for that tick and returns
