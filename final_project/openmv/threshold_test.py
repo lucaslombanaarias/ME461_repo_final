@@ -36,7 +36,7 @@ clock = time.clock()
 while True:
     clock.tick()
     img = csi0.snapshot()
-    for blob in img.find_blobs(thresholds, pixels_threshold=200, area_threshold=200):
+    for blob in img.find_blobs(thresholds, pixels_threshold=200, area_threshold=2000):
         # These values depend on the blob not being circular - otherwise they will be shaky.
         if blob.elongation > 0.5:
             img.draw_edges(blob.min_corners, color=(255, 0, 0))
@@ -49,4 +49,5 @@ while True:
             [(blob.cx, blob.cy, int(math.degrees(blob.rotation)))], size=20
         )
         print("Blob X:", blob.cx, "Blob Y", blob.cy)
+        print("Blob Area:", blob.area)
     print(clock.fps())
