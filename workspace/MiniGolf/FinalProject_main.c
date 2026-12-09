@@ -91,7 +91,7 @@ float gyrox_offset = 0;
 float gyroy_offset = 0;
 float gyroz_offset = 0;
 float accelzBalancePoint = -.76; // for segbot
-uint16_t temp = 0;
+uint16_t temp = 0; //trash info
 int16_t doneCal = 0;
 float tilt_value = 0;
 float tilt_array[4] = {0, 0, 0, 0};
@@ -140,8 +140,8 @@ float Rwh = (0.119 / 2); // meters
 float Wr = 0.173; // meters
 //LLA: robot pose in the arena. Origin = start corner, +x along the first lane, +y to the robot's left.
 //LLA: Meters and radians, bearing + = counterclockwise
-float x = 0; //robot center (m)
-float y = 0;
+float x = 0; //current x location of robot center (m)
+float y = 0; //current y location of robot center (m)
 float bearing = 0; //heading (rad) = yaw + bearing_offset
 float xdot = 0; //robot speed in x and y (m/s)
 float ydot = 0;
@@ -167,6 +167,9 @@ extern char PYsenddata[PYNUM_TOFROM_FLOATS * 4 + 2];
 extern uint16_t newLinuxCommands;
 extern float LinuxCommands[CMDNUM_FROM_FLOATS];
 
+int16_t spivalue1 = 0;
+int16_t spivalue2 = 0;
+int16_t spivalue3 = 0;
 
 float compass_angle = 0.0;
 // float max_mx = 53;
@@ -223,8 +226,8 @@ float front_sensor_offset = 0.051; //front sensor ahead of robot center (m), 2 i
 float right_sensor_offset = 0.1016; //right sensor right of robot center (m), 4 in
 float right_sensor_angle = 0.7854;  //right sensor points this far right of straight ahead (rad), 45 deg
 float sensor_bias_mm = 25.0;        //both distance sensors read this much too long (mm)
-float x_start = 0.20;         //start pose of robot center (m)
-float y_start = 0.20;
+float x_start = 0.20;         //start x location of robot center (m)
+float y_start = 0.20;         //start y location of robot center (m)
 float bearing_offset = 0.0; //bearing = yaw + bearing_offset; set at the start and by the right-wall re-zero
 float setup_x = 0.0;  //setupPoint() writes the spot to stand (m) here
 float setup_y = 0.0;
@@ -233,7 +236,16 @@ int16_t sweep_phase = 0;    //sweep step: 0 lane, 1 wait at wall, 2 turn, 3 shif
 int16_t lane = 0;        //sweep lane (even = +x, odd = -x) //This is laneNum
 int16_t maxLane = 8; //G: this limits the num of lanes in case sweep finds nothing
 
-extern float ball_x, ball_y, hole_x, hole_y; //Grace's globals (defined below SWI_isr), filled by vision
+int16_t sweep_mode = 0;  //current sweep step
+int16_t hole_located = 0; //0 when not found, 1 when found
+int16_t ball_located = 0; //0 when not found, 1 when found
+
+//ball and hole locations
+float ball_x = 0.0;
+float ball_y = 0.0;
+float hole_x = 0.0;
+float hole_y = 0.0;
+
 //LLA: camera blobs, filled by readCamera() every tick. The image is 320 x 240; the camera only searches rows 120-239
 float ball_area = 0.0;  //area of the largest ball blob (pixels), 0 = no ball in the newest packet
 float ball_size = 0.0;  //area from the last packet that saw the ball (never goes back to 0), for ballDist
@@ -253,6 +265,7 @@ int16_t hole_seen = 0;
 int16_t hole_age = 0;
 int16_t cam_frames = 3;    //packets in a row needed to change ball_seen / hole_seen
 int16_t cam_timeout = 50;  //no packet for this many ticks (50 x 4 ms = 200 ms): seen goes to 0
+
 //LLA: tuning values for centerBlob, ballDist and holeDist
 float Kcam = 0.002;          //centerBlob turn gain (m/s per column)
 float cam_center_col = 160.0; //image column that is straight ahead of the robot
@@ -264,6 +277,25 @@ float hole_k = 6.363;        //hole distance = hole_k/cube root(area) + hole_c (
 float hole_c = -0.0777;
 float cam_dist_max = 2.0;    //farthest distance ballDist and holeDist return (m)
 float cam_offset = 0.051;    //point the distances were measured from, ahead of robot center (m). 2 in = front sensor
+int16_t center_count = 0; //ticks in a row the blob has been centered
+
+//LLA: a state calls ONE of these per SWI tick (4 ms). Each sets Vref/turn for that tick and returns
+//LLA: MOTION_RUNNING until it finishes, then MOTION_DONE (or MOTION_BLOCKED). None of them wait inside
+int16_t settle_count = 0;    //ticks inside the turn tolerance
+int16_t wall_wait = 0;      //ticks waited at a wall
+float uturn_x = 0.0;      //sweep: where the lane shift started
+float uturn_y = 0.0;      
+float uturn_len = 0.0;    //how far this shift goes (m)
+float lane_y = 0.0;    //sweep: y of the current lane line (m)
+float Kct = 2.0;       //sweep: how hard it steers back onto the lane line when off it sideways
+int16_t rw_on = 0;    //right-wall re-zero: 1 = tracking the wall
+float rw_d = 0.0;      //filtered distright (mm)
+float rw_s_start = 0.0;   //distance along the lane where the current heading check started (m)
+float rw_d_start = 0.0;   //wall distance where it started (mm)
+float rw_s_prev = 0.0;    //distance along the lane last tick (m)
+float rw_err_sum = 0.0;   //sum of (bearing error x distance driven) since it started
+float rw_dist_sum = 0.0;  //distance driven since it started (m); rw_err_sum/rw_dist_sum = average bearing error
+float rw_gate = 0.15;     //skip right sensor readings further than this from where the side wall should be (m)
 
 //each function is described above its body at the end of the file
 float clampf(float v, float lo, float hi);
@@ -288,15 +320,13 @@ void locateHole(void);
 
 //STATE MACHINE VARIABLES + FNs: --------------------
 typedef enum {
-	 SWEEP = 10,
-	 FOUND_CHECK = 20, 
-	 POSITION = 30,  
-     STOPPED = 4,
+	 SWEEP = 1,
+	 POSITION = 2,  
+     STOPPED = 3,
 } RobotState;
 
 RobotState curr_state = SWEEP; // GC: Start at initial state 
 void runRobotSweep(void);
-void runRobotFoundCheck(void);
 void runRobotPosition(void);
 
 // adca1 pie interrupt
@@ -551,11 +581,11 @@ __interrupt void cpu_timer0_isr(void) {
             RobotStateLEDDisplayCount = 0;
         }
         if (RobotStateLEDDisplayCount == 50) { //State Tens Digit on for .25s
-            displayLEDletter(((int16_t)curr_state)/10);
+            displayLEDletter((int16_t)curr_state);
         }
-        if (RobotStateLEDDisplayCount == 100) { //State Ones Digit on for .25s
-            displayLEDletter(((int16_t)curr_state)%10);
-        }
+        // if (RobotStateLEDDisplayCount == 100) { //State Ones Digit on for .25s
+        //     displayLEDletter(((int16_t)curr_state)%10);
+        // }
         if (RobotStateLEDDisplayCount >= 200) { // Repeat every second
             RobotStateLEDDisplayCount = 0;
         }
@@ -570,7 +600,7 @@ __interrupt void cpu_timer0_isr(void) {
         displayLEDletter(ReadPushButtons());
     }
 
-    pastRobotStateForLEDDisplay = (int16_t)curr_state; // check if State changes
+    pastRobotStateForLEDDisplay = (int16_t)curr_state; // check if state changes
     // Acknowledge this interrupt to receive more interrupts from group 1
     PieCtrlRegs.PIEACK.all = PIEACK_GROUP1;
 }
@@ -578,13 +608,6 @@ __interrupt void cpu_timer0_isr(void) {
 // cpu_timer1_isr - CPU Timer1 ISR
 __interrupt void cpu_timer1_isr(void) {
     numTimer1calls++;
-
-    if (song_index < SONG_LENGTH) {
-        EPwm9Regs.TBPRD = songarray[song_index];
-        song_index++;
-    } else {
-        GPIO_SetupPinMux(16, GPIO_MUX_CPU1, 0);
-    }
 }
 
 // cpu_timer2_isr CPU Timer2 ISR
@@ -594,9 +617,6 @@ __interrupt void cpu_timer2_isr(void) {
 
 }
 
-int16_t spivalue1 = 0;
-int16_t spivalue2 = 0;
-int16_t spivalue3 = 0;
 __interrupt void SPIB_isr(void) {
     GpioDataRegs.GPCSET.bit.GPIO66 = 1;
     GpioDataRegs.GPASET.bit.GPIO9 = 1; // Pull CS high for DAN28027
@@ -1003,9 +1023,6 @@ __interrupt void SWI_isr(void) {
         case SWEEP:
             runRobotSweep();
             break;
-        case FOUND_CHECK:
-            runRobotFoundCheck();
-            break;
         case POSITION:
             runRobotPosition();
             break;
@@ -1099,39 +1116,7 @@ __interrupt void SWI_isr(void) {
     DINT; // No code after this statement
 }
 
-//LLA: ===== MiniGolf code: state functions (Grace, Simi), then motion/camera functions (Lucas) =====
-//GLC: Variables for finding ball and hole via sweeping path
-float hole_x = 0;
-float hole_y = 0;
 
-float ball_x = 0;
-float ball_y = 0;
-
-// // bool ballFound = FALSE; 
-// // bool holeFound = FALSE;
-
-// //int numSensed = 0; 
-// //bool toBeFound = false;
-// float wallThreshold = 400; //TUNE
-
-// bool turnLeft = TRUE; 
-// int16_t state = 0; //drive vs turn state (for sweep)
-
-// int16_t laneNum = 0;   //count how many lanes have occurred 
-// int16_t maxLanes = 6; //EDIT
-
-/* G: (Reference)
-    typedef enum {
-        SWEEP = 10,
-        FOUND_CHECK = 20, 
-        POSITION = 30,  
-        STOPPED = 4,
-    } RobotState;
-*/
-
-int16_t sweep_mode = 0; 
-int16_t hole_located = 0; 
-int16_t ball_located = 0; 
 //G: lawnmower sweep ------------------------------
 //G: this updates the Robot's state based on Sweep's State
 //G: using ball_seen & hole_seen, which are updated via readCamera before Sweep State
@@ -1166,7 +1151,7 @@ void runRobotSweep(void) {
             break;
         }
 
-        temp = sweepStep();
+        temp = sweepStep(); //actually runs sweeping
         if (temp == MOTION_DONE) {
             sweep_mode = 4;
         } else if (temp == MOTION_BLOCKED) {
@@ -1201,56 +1186,24 @@ void runRobotSweep(void) {
     case 4: //both are found!! 
         stopRobot();
         sweep_mode = 0; //not sure if we need this?
-        curr_state = FOUND_CHECK; 
+        if (ball_located == 1 && hole_located == 1) { //last check 
+            curr_state = POSITION; //go push
+        } 
+        else {
+            curr_state = STOPPED; //can't line up a push without both
+        }
         break; 
     case 5: //failed to find anything state
         stopRobot();
     }
+}
 
-    //Case 1: Both ball and hole are found, change RobotState
-    // if (((ball_seen == 1) && (hole_seen== 1))) {
-    //     curr_state = HOME; 
-    // }
-    // //Case 2: 
-    // if (centerBlob(col, ball_seen) == MOTION_DONE) {
-    //     locateBall(); 
-    // }
+//Inputs: none 
+void runRobotHome(void) {
     
-    // if (((ball_seen == 1) && (hole_seen== 1)) || sweepState == MOTION_DONE) {
-    //     curr_state = HOME; 
-    // }
-
-    // if (ball_seen == 1) {
-    //     locateBall(); 
-    //     centerBlob(col, ball_seen); 
-    // }
-    // if (hole_seen == 1) {
-    //     centerBlob(col, hole_seen); 
-    // }
-   
-    // int16_t sweepState = sweepStep();
-    // //G: Case 1: Both ball and hole are found, or robot swept whole pen and did not find it
-    // if (((ball_seen == 1) && (hole_seen== 1)) || sweepState == MOTION_DONE) {
-    //     curr_state = HOME; 
-    // } else if (sweepState == MOTION_RUNNING) {
-
-
-    //     return; 
-    // } else if  (sweepState == MOTION_BLOCKED) { //G: TO FIX THIS, add obstacle avoidance 
-    //     curr_state = STOPPED; 
-    // }
 }
 
-//LLA: check between the sweep and the push. Does not drive home: the sweep already fixes x and y from the walls
-//Inputs: none (uses ball_located, hole_located)
-//Outputs: Vref = turn = 0; curr_state = POSITION if both were found, STOPPED if not
-void runRobotFoundCheck(void) {
-    stopRobot();
-    if (ball_located == 1 && hole_located == 1) curr_state = POSITION; //both found: go push
-    else curr_state = STOPPED; //can't line up a push without both
-}
-
-//G: posiiton to hit ball ------------------------------
+//S: posiiton to hit ball ------------------------------
 void runRobotPosition(void) {
     //do math to calculate the line between hole and ball, calculate position behind the ball  
     float holetoball_dist = setupPoint(); 
@@ -1266,27 +1219,8 @@ void runRobotPosition(void) {
     driveHeading(setup_h, 0.75);
 
     //update state
-    curr_state = 4; //stopped
+    curr_state = STOPPED; 
 }
-
-//BEGIN motion functions ================ path planning / motion (Lucas) ================
-//LLA: a state calls ONE of these per SWI tick (4 ms). Each sets Vref/turn for that tick and returns
-//LLA: MOTION_RUNNING until it finishes, then MOTION_DONE (or MOTION_BLOCKED). None of them wait inside
-int16_t settle_count = 0;    //ticks inside the turn tolerance
-int16_t wall_wait = 0;      //ticks waited at a wall
-float uturn_x = 0.0;      //sweep: where the lane shift started
-float uturn_y = 0.0;
-float uturn_len = 0.0;    //how far this shift goes (m)
-float lane_y = 0.0;    //sweep: y of the current lane line (m)
-float Kct = 2.0;       //sweep: how hard it steers back onto the lane line when off it sideways
-int16_t rw_on = 0;    //right-wall re-zero: 1 = tracking the wall
-float rw_d = 0.0;      //filtered distright (mm)
-float rw_s_start = 0.0;   //distance along the lane where the current heading check started (m)
-float rw_d_start = 0.0;   //wall distance where it started (mm)
-float rw_s_prev = 0.0;    //distance along the lane last tick (m)
-float rw_err_sum = 0.0;   //sum of (bearing error x distance driven) since it started
-float rw_dist_sum = 0.0;  //distance driven since it started (m); rw_err_sum/rw_dist_sum = average bearing error
-float rw_gate = 0.15;     //skip right sensor readings further than this from where the side wall should be (m)
 
 //keep a number inside a range (e.g. cap the turn command)
 //Inputs: v, lo, hi
@@ -1614,7 +1548,6 @@ void sweepReset(void) {
 
 //LLA: camera turn + locate. While ball_seen is 1, call centerBlob(ball_col, ball_seen) every tick. When it
 //LLA: returns MOTION_DONE, call locateBall(). Same for the hole with hole_col, hole_seen, locateHole()
-int16_t center_count = 0; //ticks in a row the blob has been centered
 
 //turn in place until the blob is in the center column (Lab 7 Ex 5).
 //Blob not seen: stops and returns RUNNING, so only call it while seen is 1.
