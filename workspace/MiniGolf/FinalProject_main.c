@@ -235,6 +235,8 @@ float setup_h = 0.0;  //heading to face there (rad)
 int16_t sweep_phase = 0;    //sweep step: 0 lane, 1 wait at wall, 2 turn, 3 shift a lane, 4 turn, 5 done
 int16_t lane = 0;        //sweep lane (even = +x, odd = -x) //This is laneNum
 int16_t maxLane = 8; //G: this limits the num of lanes in case sweep finds nothing
+float max_dist = 1.5; //max distance betwen hole and ball location (m)
+float max_speed = 2.0; //max speed of car (m/s)
 
 int16_t sweep_mode = 0;  //current sweep step
 int16_t hole_located = 0; //0 when not found, 1 when found
@@ -1215,8 +1217,11 @@ void runRobotPosition(void) {
     turnTo(setup_h);
 
     //push, depending on distance, max speed is 2
-    //float push_speed = holetoball_dist*(/2.0);
-    driveHeading(setup_h, 0.75);
+    float push_speed = holetoball_dist*(max_speed/max_dist);
+
+    //make sure not over max speed
+    push_speed = fmin(push_speed, max_speed);
+    driveHeading(setup_h, push_speed);
 
     //update state
     curr_state = STOPPED; 
@@ -1330,6 +1335,11 @@ void readCamera(void) {
 //Inputs: heading (rad), speed (m/s)
 //Outputs: Vref, turn
 void driveHeading(float heading, float speed) {
+    if (speed > max_speed) {
+        speed = max_speed;
+    } else if (speed < 0.0) {
+        speed = 0.0;
+    }
     float e = wrapAngle(heading - bearing); //heading error (rad)
     if (fabs(e) > 0.5) Vref = 0.0; //more than ~30 deg off: pivot in place first
     else Vref = speed;
