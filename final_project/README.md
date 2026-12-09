@@ -101,11 +101,10 @@ Globals near the top of `FinalProject_main.c` (`Kct` is with the motion function
 | `Kcam` | 0.002 | `centerBlob` turn gain (m/s per column) | Centering is slow or stops short | It swings past center |
 | `cam_center_col` | 160 | Image column that is straight ahead of the robot | It ends up aimed right of the ball | It ends up aimed left |
 | `cam_deadband` | 6 columns | `centerBlob` counts as centered within this | It keeps hunting left/right | The aim needs to be more exact |
-| `ball_k`, `ball_c` | 18.21, -0.0744 | Ball distance (m) = `ball_k`/sqrt(area) + `ball_c` | Distances read too short (raise `ball_k`) | Distances read too long (lower `ball_k`) |
-| `hole_k`, `hole_c` | 6.363, -0.0777 | Hole distance (m) = `hole_k`/cube root(area) + `hole_c` | Distances read too short (raise `hole_k`) | Distances read too long (lower `hole_k`) |
-| `cam_dist_max` | 2.0 m | Farthest distance `ballDist` and `holeDist` return | Far balls all read the same distance | Far readings are too noisy |
+| `cam_k` | 28 (placeholder) | `rowToDist` distance scale (m × rows) | Distances read too short | Distances read too long |
+| `cam_dist_max` | 2.0 m | Farthest distance `rowToDist` returns | Far balls all read the same distance | Far readings are too noisy |
 
-Measured Dec 2: arena 125 in × 11 ft (`ARENA_X`, `ARENA_Y`); front sensor 2 in ahead of robot center, right sensor 4 in right of it and angled 45°; both distance sensors read about 25 mm too long (280 mm at 10 in, 380 mm at 14 in), which is `sensor_bias_mm`. Measured Dec 8: blob area with the ball 7 to 12 in and the hole 8 to 16 in from the robot front, used to fit `ball_k`, `ball_c`, `hole_k` and `hole_c`. `cam_offset` is 2 in, assuming those were measured from the front sensor.
+Measured Dec 2: arena 125 in × 11 ft (`ARENA_X`, `ARENA_Y`); front sensor 2 in ahead of robot center, right sensor 4 in right of it and angled 45°; both distance sensors read about 25 mm too long (280 mm at 10 in, 380 mm at 14 in), which is `sensor_bias_mm`. Not measured yet: `cam_row0`, `cam_k` (Lab 7 Ex 4) and `cam_offset`.
 
 ## Repo layout
 

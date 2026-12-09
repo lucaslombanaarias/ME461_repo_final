@@ -236,7 +236,6 @@ int16_t maxLane = 8; //G: this limits the num of lanes in case sweep finds nothi
 extern float ball_x, ball_y, hole_x, hole_y; //Grace's globals (defined below SWI_isr), filled by vision
 //LLA: camera blobs, filled by readCamera() every tick. The image is 320 x 240; the camera only searches rows 120-239
 float ball_area = 0.0;  //area of the largest ball blob (pixels), 0 = no ball in the newest packet
-float ball_size = 0.0;  //area from the last packet that saw the ball (never goes back to 0), for ballDist
 float ball_col = 0.0;   //column of its center, 0 = left edge, 319 = right edge
 float ball_row = 0.0;   //row of its center, 120-239; bigger row = closer to the robot
 int16_t ball_count = 0; //packets in a row that saw the ball
@@ -244,7 +243,6 @@ int16_t ball_miss = 0;  //packets in a row that did not see it
 int16_t ball_seen = 0;  //1 after cam_frames packets in a row saw the ball, 0 after cam_frames in a row missed it
 int16_t ball_age = 0;   //ticks since the last ball packet arrived
 float hole_area = 0.0;  //same for the hole color
-float hole_size = 0.0;
 float hole_col = 0.0;
 float hole_row = 0.0;
 int16_t hole_count = 0;
@@ -253,17 +251,14 @@ int16_t hole_seen = 0;
 int16_t hole_age = 0;
 int16_t cam_frames = 3;    //packets in a row needed to change ball_seen / hole_seen
 int16_t cam_timeout = 50;  //no packet for this many ticks (50 x 4 ms = 200 ms): seen goes to 0
-//LLA: tuning values for centerBlob, ballDist and holeDist
+//LLA: tuning values for centerBlob and rowToDist
 float Kcam = 0.002;          //centerBlob turn gain (m/s per column)
 float cam_center_col = 160.0; //image column that is straight ahead of the robot
 float cam_deadband = 6.0;    //counts as centered within this many columns
-//LLA: distance from blob area, fit to the Dec 8 measurements (ball 7-12 in, hole 8-16 in from the robot front)
-float ball_k = 18.21;        //ball distance = ball_k/sqrt(area) + ball_c (m)
-float ball_c = -0.0744;
-float hole_k = 6.363;        //hole distance = hole_k/cube root(area) + hole_c (m)
-float hole_c = -0.0777;
-float cam_dist_max = 2.0;    //farthest distance ballDist and holeDist return (m)
-float cam_offset = 0.051;    //point the distances were measured from, ahead of robot center (m). 2 in = front sensor
+float cam_row0 = 96.0;       //horizon row. Placeholder, not measured yet (Lab 7 Ex 4)
+float cam_k = 28.0;          //distance scale (m x rows). Placeholder, not measured yet (Lab 7 Ex 4)
+float cam_dist_max = 2.0;    //farthest distance rowToDist returns (m)
+float cam_offset = 0.10;     //camera lens ahead of robot center (m). Not measured yet
 
 //each function is described above its body at the end of the file
 float clampf(float v, float lo, float hi);
@@ -280,8 +275,7 @@ int16_t sweepStep(void);
 void sweepReset(void);
 void rezeroRightWall(float heading, float win);
 int16_t centerBlob(float col, int16_t seen);
-float ballDist(float area);
-float holeDist(float area);
+float rowToDist(float row);
 void locateBall(void);
 void locateHole(void);
  //END motion declarations ----------------------------------------------------------------------
@@ -1347,7 +1341,6 @@ void readCamera(void) {
         ball_age = 0;
         ball_area = fromCAMvaluesThreshold1[0];
         if (ball_area > 0.0) { //ball in this packet
-            ball_size = ball_area;
             ball_col = fromCAMvaluesThreshold1[1];
             ball_row = fromCAMvaluesThreshold1[2];
             if (ball_count < 1000) ball_count++; //capped so it can't overflow
@@ -1372,7 +1365,6 @@ void readCamera(void) {
         hole_age = 0;
         hole_area = fromCAMvaluesThreshold2[0];
         if (hole_area > 0.0) {
-            hole_size = hole_area;
             hole_col = fromCAMvaluesThreshold2[1];
             hole_row = fromCAMvaluesThreshold2[2];
             if (hole_count < 1000) hole_count++;
@@ -1642,38 +1634,31 @@ int16_t centerBlob(float col, int16_t seen) {
     return MOTION_RUNNING;
 }
 
-//LLA: ball area -> distance from the robot front to the ball. Bigger area = closer
-//Inputs: area = ball_size (bounding box, pixels)
+//camera row -> floor distance from the camera lens to the blob (Lab 7 Ex 4). Only right when the blob is
+//centered (fisheye lens) and on the floor. Lower in the image (bigger row) = closer.
+//Inputs: row = ball_row or hole_row
 //Outputs: returns distance (m), never more than cam_dist_max
-float ballDist(float area) {
-    if (area <= 0.0) return cam_dist_max; //no ball yet, can't divide by 0
-    return clampf(ball_k/sqrt(area) + ball_c, 0.0, cam_dist_max);
-}
-
-//LLA: hole area -> distance from the robot front to the hole. Cube root because the hole is flat on the
-//LLA: floor: farther away it looks smaller and also flatter
-//Inputs: area = hole_size (bounding box, pixels)
-//Outputs: returns distance (m), never more than cam_dist_max
-float holeDist(float area) {
-    if (area <= 0.0) return cam_dist_max;
-    return clampf(hole_k/pow(area, 1.0/3.0) + hole_c, 0.0, cam_dist_max);
+float rowToDist(float row) {
+    float rows = row - cam_row0; //rows below the horizon
+    if (rows < cam_k/cam_dist_max) return cam_dist_max; //at or above the horizon: too far to measure
+    return cam_k/rows;
 }
 
 //ball position in the arena. Call once, right when centerBlob(ball_col, ball_seen) returns DONE:
 //the ball is then straight ahead, so it is (camera distance + camera offset) along the bearing.
-//Inputs: none (uses x, y, bearing, ball_size)
+//Inputs: none (uses x, y, bearing, ball_row)
 //Outputs: ball_x, ball_y (m)
 void locateBall(void) {
-    float d = ballDist(ball_size) + cam_offset; //robot center to ball (m)
+    float d = rowToDist(ball_row) + cam_offset; //robot center to ball (m)
     ball_x = x + d*cos(bearing);
     ball_y = y + d*sin(bearing);
 }
 
 //hole position in the arena, same as locateBall. Call once, right when centerBlob(hole_col, hole_seen) returns DONE.
-//Inputs: none (uses x, y, bearing, hole_size)
+//Inputs: none (uses x, y, bearing, hole_row)
 //Outputs: hole_x, hole_y (m)
 void locateHole(void) {
-    float d = holeDist(hole_size) + cam_offset; //robot center to hole (m)
+    float d = rowToDist(hole_row) + cam_offset; //robot center to hole (m)
     hole_x = x + d*cos(bearing);
     hole_y = y + d*sin(bearing);
 }
