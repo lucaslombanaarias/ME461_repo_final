@@ -16,6 +16,10 @@ threshold1 = (10, 80, -86, -22, 14, 60)   # NK: green golf ball v2 (ball, must s
 threshold2 = (30, 100, 20, 127, -30, 127) # NK: pink hole v1 (hole, must stay threshold2)
 # Packets to Send
 blob_packet = '<fff'
+ball_k = 18.21
+ball_c = -0.0744 - 0.0554
+hole_k = 6.363
+hole_c = -0.0777
 
 # Setup RED LED for easier debugging
 red_led = pyb.LED(1)
@@ -50,7 +54,7 @@ while True:
 
     blobs1 = img.find_blobs([threshold1], pixels_threshold=200, area_threshold=200) # NK: Removed Region of Interest (ROI)
     blobs2 = img.find_blobs([threshold2], pixels_threshold=200, area_threshold=200) # NK: Now uses full frame for blob sensing
-
+    #ball
     if blobs1:
         blob1_sort = sorted(blobs1, key = lambda b: b.pixels, reverse=True)
         blob1_largest = blob1_sort[:3]
@@ -62,6 +66,8 @@ while True:
             if i < blobs1_found:
                 b = blob1_largest[i]
                 a = float(b.area)
+                dist1 = ball_k/math.sqrt(a) + ball_c - 0.04572
+                print("ball dist:", dist1)
                 x_cnt = float(b.cx)
                 y_cnt = float(b.cy)
                 # print(b.cx,b.cy)
@@ -84,7 +90,7 @@ while True:
         uart.write(b)
         b = ustruct.pack(blob_packet, 0.0, 0.0, 0.0)
         uart.write(b)
-
+    #hole
     if blobs2:
         blob2_sort = sorted(blobs2, key = lambda b: b.pixels, reverse=True)
         blob2_largest = blob2_sort[:3]
@@ -96,6 +102,8 @@ while True:
             if i < blobs2_found:
                 b = blob2_largest[i]
                 a = float(b.area)
+                dist2 = hole_k/pow(a, 1.0/3.0) - hole_c
+                print("dist2:", dist2)
                 x_cnt = float(b.cx)
                 y_cnt = float(b.cy)
                 img.draw_rectangle(b[0:4]) # rect on x,y,w,h

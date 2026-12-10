@@ -150,6 +150,7 @@ float ydot_1 = 0;
 float distright = 0; //right sensor reading (mm)
 float distfront = 0; //front sensor reading (mm)
 float KPturn = 3.0; //wheel PI turn gain: how hard the wheels correct to make the commanded turn
+float ball_dist = 0.0;
 
 float printPY1 = 0;
 float printPY2 = 0;
@@ -308,7 +309,7 @@ void readCamera(void);
 void stopRobot(void);
 void driveHeading(float heading, float speed);
 int16_t turnTo(float heading);
-int16_t goToPoint(float xg, float yg, float speed);
+int16_t goToPoint(float xg, float yg, float speed, bool slowdown);
 float setupPoint();
 int16_t sweepStep(void);
 void sweepReset(void);
@@ -1020,6 +1021,7 @@ __interrupt void SWI_isr(void) {
 
     //LLA: read the camera first, so the states below can use ball_seen and hole_seen
     readCamera();
+    ball_dist = ballDist(ball_size);
     //GLC: States are updated within respective functions
     switch (curr_state) {
         case SWEEP:
@@ -1154,6 +1156,7 @@ void runRobotSweep(void) {
         }
 
         temp = sweepStep(); //actually runs sweeping
+        //temp = MOTION_DONE;
         if (temp == MOTION_DONE) {
             sweep_mode = 4;
         } else if (temp == MOTION_BLOCKED) {
@@ -1210,8 +1213,8 @@ void runRobotPosition(void) {
     //do math to calculate the line between hole and ball, calculate position behind the ball  
     float holetoball_dist = setupPoint(); 
 
-    //go to that position
-    goToPoint(setup_x, setup_y, 0.25); 
+    //go to that position, slow down once getting there
+    goToPoint(setup_x, setup_y, 0.25, true); 
 
     //pi controller to achieve angle of ball in the center of the robot's camera
     turnTo(setup_h);
@@ -1221,7 +1224,7 @@ void runRobotPosition(void) {
 
     //make sure not over max speed
     push_speed = fmin(push_speed, max_speed);
-    driveHeading(setup_h, push_speed);
+    goToPoint(ball_x, ball_y, push_speed, false); //drive to point without slowing down at end
 
     //update state
     curr_state = STOPPED; 
@@ -1346,6 +1349,7 @@ void driveHeading(float heading, float speed) {
     turn = clampf(Kh*e, -turn_max, turn_max);
 }
 
+
 //pivot in place to a heading
 //Inputs: heading (rad)
 //Outputs: Vref, turn; returns RUNNING, DONE after 100 ms within 3 deg
@@ -1375,11 +1379,16 @@ float distToWallAhead(float a) {
 //LLA: (backward if it went past), so it can't circle the goal (from Dan's xy_control). Does not avoid the ball
 //Inputs: xg, yg = goal (m), speed = top speed (m/s)
 //Outputs: Vref, turn; returns RUNNING, DONE within goal_tol of the goal, BLOCKED if the front wall is within 100 mm
-int16_t goToPoint(float xg, float yg, float speed) {
+int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
     float dx = xg - x;
     float dy = yg - y;
     float d = sqrt(dx*dx + dy*dy);              //distance to the goal (m)
-    float v = clampf(0.8*d + 0.05, 0.0, speed); //slow down near the goal
+    float v = 0;
+    if (slowdown) { //only slow down near point if specified 
+        clampf(0.8*d + 0.05, 0.0, speed); //slow down near the goal
+    } else {
+        v = speed;
+    }
     if (d < goal_tol) {
         stopRobot();
         return MOTION_DONE;
