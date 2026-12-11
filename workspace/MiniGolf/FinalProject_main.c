@@ -1599,7 +1599,9 @@ int16_t centerBlob(float col, int16_t seen) {
 //Outputs: returns distance (m), never more than cam_dist_max
 float ballDist(float area) {
     if (area <= 0.0) return cam_dist_max; //no ball yet, can't divide by 0
-    return clampf(ball_k/sqrt(area) + ball_c, 0.0, cam_dist_max);
+    // return clampf(ball_k/sqrt(area) + ball_c, 0.0, cam_dist_max);
+    //NAK: updating with eqs that are working better
+    return clampf(5.560131182438e-14 * pow(a,4) - 9.855606259044e-10 * pow(a,3) + 6.333867713529e-06 * pow(a,2) - 0.01922600277846 * a + 33.02449706429 + .4, 0.0, cam_dist_max);
 }
 
 //LLA: hole area -> distance from the robot front to the hole. Cube root because the hole is flat on the
@@ -1608,7 +1610,9 @@ float ballDist(float area) {
 //Outputs: returns distance (m), never more than cam_dist_max
 float holeDist(float area) {
     if (area <= 0.0) return cam_dist_max;
-    return clampf(hole_k/pow(area, 1.0/3.0) + hole_c, 0.0, cam_dist_max);
+    //return clampf(hole_k/pow(area, 1.0/3.0) + hole_c, 0.0, cam_dist_max);
+    //NAK: updating with eqs that are working better
+    return clampf(7.778203837396425e-16 *pow(a,4) + -3.4182843425438096e-11 *pow(a,3) + 5.248339316999708e-07 *pow(a,2) + -0.004011710176759947 *a + 22.289934890266228, 0.0, cam_dist_max);
 }
 
 //ball position in the arena. Call once, right when centerBlob(ball_col, ball_seen) returns DONE:
