@@ -242,6 +242,7 @@ float max_speed = 2.0; //max speed of car (m/s)
 int16_t sweep_mode = 0;  //current sweep step
 int16_t hole_located = 0; //0 when not found, 1 when found
 int16_t ball_located = 0; //0 when not found, 1 when found
+int16_t push_mode = 0;  //current push step
 
 //ball and hole locations
 float ball_x = 0.0;
@@ -1193,6 +1194,7 @@ void runRobotSweep(void) {
         sweep_mode = 0; //not sure if we need this?
         if (ball_located == 1 && hole_located == 1) { //last check 
             curr_state = POSITION; //go push
+            push_mode = 1; //first step of run robot position
         } 
         else {
             curr_state = STOPPED; //can't line up a push without both
@@ -1210,24 +1212,39 @@ void runRobotHome(void) {
 
 //S: posiiton to hit ball ------------------------------
 void runRobotPosition(void) {
-    //do math to calculate the line between hole and ball, calculate position behind the ball  
-    float holetoball_dist = setupPoint(); 
+    switch (push_mode){
+        case 1: //go to position
+            //do math to calculate the line between hole and ball, calculate position behind the ball  
+            float holetoball_dist = setupPoint(); 
+            
+            //go to that position, slow down once getting there
+            goToPoint(setup_x, setup_y, 0.25, true);
 
-    //go to that position, slow down once getting there
-    goToPoint(setup_x, setup_y, 0.25, true); 
+            if (x == setup_x && y == setup_y) {
+                push_mode = 2; //now turn to correct heading
+            }
+        case 2: //turn to correct heading
+            //pi controller to achieve angle of ball in the center of the robot's camera
+            turnTo(setup_h);
 
-    //pi controller to achieve angle of ball in the center of the robot's camera
-    turnTo(setup_h);
+            if (bearing == setup_h) {
+                push_mode = 3; //now go push
+            }
+        case 3: //push ball
+            //push, depending on distance, max speed is 2
+            float push_speed = holetoball_dist*(max_speed/max_dist);
 
-    //push, depending on distance, max speed is 2
-    float push_speed = holetoball_dist*(max_speed/max_dist);
+            //make sure not over max speed
+            push_speed = fmin(push_speed, max_speed);
+            goToPoint(ball_x, ball_y, push_speed, false); //drive to point without slowing down at end
 
-    //make sure not over max speed
-    push_speed = fmin(push_speed, max_speed);
-    goToPoint(ball_x, ball_y, push_speed, false); //drive to point without slowing down at end
+            if (x == ball_x && y == ball_y) {
+                push_mode = 4; //now turn to correct heading
 
-    //update state
-    curr_state = STOPPED; 
+                //update state
+                curr_state = STOPPED; 
+            }
+    }
 }
 
 //keep a number inside a range (e.g. cap the turn command)
