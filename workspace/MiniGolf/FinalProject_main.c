@@ -1220,7 +1220,7 @@ void runRobotPosition(void) {
             //go to that position, slow down once getting there
             goToPoint(setup_x, setup_y, 0.25, true);
 
-            if (x == setup_x && y == setup_y) {
+            if (abs(x - setup_x) <= 0.01 && abs(y - setup_y) <= 0.01) {
                 push_mode = 2; //now turn to correct heading
             }
             break;
@@ -1228,7 +1228,7 @@ void runRobotPosition(void) {
             //pi controller to achieve angle of ball in the center of the robot's camera
             turnTo(setup_h);
 
-            if (bearing == setup_h) {
+            if (abs(bearing - setup_h) <= 5) {
                 push_mode = 3; //now go push
             }
             break;
@@ -1240,7 +1240,7 @@ void runRobotPosition(void) {
             push_speed = fmin(push_speed, max_speed);
             goToPoint(ball_x, ball_y, push_speed, false); //drive to point without slowing down at end
 
-            if (x == ball_x && y == ball_y) {
+            if (abs(x - ball_x) <= 0.01 && abs(y - ball_y) <= 0.01) {
                 push_mode = 4; //now turn to correct heading
 
                 //update state
@@ -1405,7 +1405,7 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
     float d = sqrt(dx*dx + dy*dy);              //distance to the goal (m)
     float v = 0;
     if (slowdown) { //only slow down near point if specified 
-        clampf(0.8*d + 0.05, 0.0, speed); //slow down near the goal
+        v = clampf(0.8*d + 0.05, 0.0, speed); //slow down near the goal
     } else {
         v = speed;
     }
