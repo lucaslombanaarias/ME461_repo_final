@@ -16,6 +16,8 @@ threshold1 = (10, 80, -86, -22, 14, 60)   # NK: green golf ball v2 (ball, must s
 threshold2 = (30, 100, 20, 127, -30, 127) # NK: pink hole v1 (hole, must stay threshold2)
 # Packets to Send
 blob_packet = '<fff'
+# Fourth degree polynomial line of best fit
+# ball_fourth = 5.560131182438e-14 * y**4 - 9.855606259044e-10 * y**3 + 6.333867713529e-06 * y**2 - 0.01922600277846 * y + 33.02449706429
 ball_k = 18.21
 ball_c = -0.0744 - 0.0554
 hole_k = 6.363
@@ -52,8 +54,8 @@ while True:
     # blobs1 = img.find_blobs([threshold1], roi=(0,120,320,120), pixels_threshold=200, area_threshold=200)
     # blobs2 = img.find_blobs([threshold2], roi=(0,120,320,120), pixels_threshold=200, area_threshold=200)
 
-    blobs1 = img.find_blobs([threshold1], pixels_threshold=200, area_threshold=200) # NK: Removed Region of Interest (ROI)
-    blobs2 = img.find_blobs([threshold2], pixels_threshold=200, area_threshold=200) # NK: Now uses full frame for blob sensing
+    blobs1 = img.find_blobs([threshold1], pixels_threshold=200, area_threshold=2000) # NK: Removed Region of Interest (ROI)
+    blobs2 = img.find_blobs([threshold2], pixels_threshold=200, area_threshold=2000) # NK: Now uses full frame for blob sensing
     #ball
     if blobs1:
         blob1_sort = sorted(blobs1, key = lambda b: b.pixels, reverse=True)
@@ -66,7 +68,8 @@ while True:
             if i < blobs1_found:
                 b = blob1_largest[i]
                 a = float(b.area)
-                dist1 = ball_k/math.sqrt(a) + ball_c - 0.04572
+                # dist1 = ball_k/math.sqrt(a) + ball_c - 0.04572
+                dist1 = 5.560131182438e-14 * a**4 - 9.855606259044e-10 * a**3 + 6.333867713529e-06 * a**2 - 0.01922600277846 * a + 33.02449706429
                 print("ball dist:", dist1)
                 x_cnt = float(b.cx)
                 y_cnt = float(b.cy)
