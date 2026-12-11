@@ -1223,6 +1223,7 @@ void runRobotPosition(void) {
             if (x == setup_x && y == setup_y) {
                 push_mode = 2; //now turn to correct heading
             }
+            break;
         case 2: //turn to correct heading
             //pi controller to achieve angle of ball in the center of the robot's camera
             turnTo(setup_h);
@@ -1230,6 +1231,7 @@ void runRobotPosition(void) {
             if (bearing == setup_h) {
                 push_mode = 3; //now go push
             }
+            break;
         case 3: //push ball
             //push, depending on distance, max speed is 2
             float push_speed = holetoball_dist*(max_speed/max_dist);
@@ -1244,6 +1246,7 @@ void runRobotPosition(void) {
                 //update state
                 curr_state = STOPPED; 
             }
+            break;
     }
 }
 
