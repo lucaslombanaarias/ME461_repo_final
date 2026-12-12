@@ -1032,14 +1032,14 @@ __interrupt void SWI_isr(void) {
         case SWEEP:
             runRobotSweep();
             break;
-        case HOME:
-            runRobotHome();
-            break;
+        //case HOME:
+            //runRobotHome();
+           // break;
         case POSITION:
             runRobotPosition();
             break;
         case STOPPED:
-            break;
+            break; 
     }
 
     //wheel PI with steering (Dan's)
@@ -1202,8 +1202,8 @@ void runRobotSweep(void) {
         if (ball_located == 1 && hole_located == 1) { //last check 
             goToPoint(0, 0, 0.25, true); // G: go home first
             //goToPoint(float xg, float yg, float speed, bool slowdown)
-            curr_state = HOME; //go push 
-            //push_mode = 1; //first step of run robot position
+            curr_state = POSITION; //go push 
+            push_mode = 1; //first step of run robot position
         } 
         else {
             curr_state = STOPPED; //can't line up a push without both
@@ -1233,17 +1233,14 @@ void runRobotHome(void) {
 //S: posiiton to hit ball ------------------------------
 void runRobotPosition(void) {
     int16_t temp; //what goToPoint returned this tick
+
+    //do math to calculate the line between hole and ball, calculate position behind the ball
+    holetoball_dist = setupPoint();
+    //push, depending on distance, max speed is 2, make sure not over max speed
+    push_speed = fmin(holetoball_dist*(max_speed/max_dist), max_speed);
+
     switch (push_mode){
         case 1: //go to position
-            //do math to calculate the line between hole and ball, calculate position behind the ball
-            holetoball_dist = setupPoint();
-
-            //push, depending on distance, max speed is 2
-            push_speed = holetoball_dist*(max_speed/max_dist);
-
-            //make sure not over max speed
-            push_speed = fmin(push_speed, max_speed);
-
             //go to that position, slow down once getting there
             temp = goToPoint(setup_x, setup_y, 0.25, true);
 
@@ -1425,6 +1422,13 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
     float dy = yg - y;
     float d = sqrt(dx*dx + dy*dy);              //distance to the goal (m)
     float v = 0;
+    float avoid_x = 0.0;
+    float avoid_y = 0.0;
+    if ((fabs(ball_x - x) < 0.1) && (fabs(ball_y - y) < 0.1)) {
+        //normalize vector to control distance, rotate vector to get perpendicular, calculate avoidance point
+        avoid_x = setup_x + (-dy/d)*0.3048;
+        avoid_y = setup_y + (dx/d)*0.3048;
+    }
     if (slowdown) { //only slow down near point if specified 
         v = clampf(0.8*d + 0.05, 0.0, speed); //slow down near the goal
     } else {
