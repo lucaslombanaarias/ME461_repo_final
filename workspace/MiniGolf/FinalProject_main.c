@@ -1253,14 +1253,14 @@ void runRobotSweep(void) {
 
 void runRobotHome(void) {
 
-
+    goToPoint(0,0, 1); //GO HOME: nearest wall, right wall follow to the start position (0,0)
 
     //avoid ball here 
     //Get to home position (0,0) 
     //optional: IF drift is terrible, run recalibration in bottom right corner (would have to clear any offsets obtained)
                         // set (x = width/2, y = 0 )
                         //backtrack to (0,0) position 
-    curr_state = 30; //change state to Position; 
+    curr_state = POSITION; //change state to Position; 
 }
 
 //G: posiiton to hit ball ------------------------------
@@ -1269,7 +1269,7 @@ void runRobotPosition(void) {
     float holetoball_dist = setupPoint(); 
 
     //go to that position
-    goToPoint(setup_x, setup_y, 0.25); 
+    goToPoint(setup_x, setup_y, 0.25); //not reaching this..? 
 
     //pi controller to achieve angle of ball in the center of the robot's camera
     turnTo(setup_h);
@@ -1279,7 +1279,7 @@ void runRobotPosition(void) {
     driveHeading(setup_h, 0.75);
 
     //update state
-    curr_state = 4; //stopped
+    curr_state = STOPPED; //stopped
 }
 
 //BEGIN motion functions ================ path planning / motion (Lucas) ================
