@@ -323,7 +323,7 @@ float ballDist(float area);
 float holeDist(float area);
 void locateBall(void);
 void locateHole(void);
-void objectAvoid(void);
+int16_t objectAvoid(void);
  //END motion declarations ----------------------------------------------------------------------
 
 //STATE MACHINE VARIABLES + FNs: --------------------
@@ -1092,7 +1092,7 @@ __interrupt void SWI_isr(void) {
         DataToPython.floatData[4] = ball_y;
         DataToPython.floatData[5] = hole_x;
         DataToPython.floatData[6] = hole_y;
-        DataToPython.floatData[7] = 10.0 * curr_state + sweep_phase; //status
+        DataToPython.floatData[7] = 100.0 * curr_state + 10.0*sweep_phase + avoid_performed; //status
         PYsenddata[0] = '*'; // header for PYdata
         PYsenddata[1] = '$';
         for (int i = 0; i < PYNUM_TOFROM_FLOATS * 4; i++) {
@@ -1181,8 +1181,10 @@ void runRobotSweep(void) {
                 sweep_mode = 4; //aka done
             } else {
                 if ((fabs(ball_y - y) < 0.3048) && (avoid_performed == 0)) {
-                    objectAvoid();
-                    avoid_performed = 1;
+                    int16_t temp2 = objectAvoid();
+                    if (temp2 == MOTION_DONE) {
+                        avoid_performed = 1;
+                    } 
                 }
                 sweep_mode = 1; //keep sweeping
             }
@@ -1237,7 +1239,8 @@ void runRobotHome(void) {
 
 //position to hit ball ------------------------------
 void runRobotPosition(void) {
-    int16_t temp; //what goToPoint returned this tick
+    int16_t temp1; //what goToPoint returned this tick
+    int16_t temp2; //what goToPoint returned this tick
     switch (push_mode){
         case 1: //go to position
             //do math to calculate the line between hole and ball, calculate position behind the ball
@@ -1249,13 +1252,13 @@ void runRobotPosition(void) {
             //make sure not over max speed
             push_speed = fmin(push_speed, max_speed);
 
-            objectAvoid(); //avoids ball
+            temp1 = objectAvoid(); //avoids ball
             //go to that position, slow down once getting there
-            temp = goToPoint(setup_x, setup_y, 0.25, true);
-
-            if (temp == MOTION_DONE) {
+            if (temp1 == MOTION_DONE) {
+                temp2 = goToPoint(setup_x, setup_y, 0.25, true);
+            } else if (temp2 == MOTION_DONE) {
                 push_mode = 2; //now turn to correct heading
-            } else if (temp == MOTION_BLOCKED) { //wall in the way: give up
+            } else if (temp1 == MOTION_BLOCKED || temp2 == MOTION_BLOCKED) { //wall in the way: give up
                 push_mode = 1;
                 curr_state = STOPPED;
             }
@@ -1454,14 +1457,14 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
     return MOTION_RUNNING;
 }
 //avoids ball during sweep and going to push position
-void objectAvoid(void) {
+int16_t objectAvoid(void) {
     float down = 0.3048; 
     float avoid_x = ball_x;    //step from the robot to the ball
     if (hole_y > ball_y) {
         down = -down;
     }
     float avoid_y = ball_y + down;
-    goToPoint(avoid_x, avoid_y, 0.25, true);
+    return goToPoint(avoid_x, avoid_y, 0.25, true);
 }
 //setup point: where the robot should stand to push the ball into the hole. It is on the straight line
 //from the hole through the ball, 'back' m past the ball. Math only, does not move the robot
