@@ -328,6 +328,7 @@ void locateHole(void);
 typedef enum {
 	 SWEEP = 1,
 	 POSITION = 2,  
+     HOME = 25, 
      STOPPED = 3,
 } RobotState;
 
@@ -1030,6 +1031,8 @@ __interrupt void SWI_isr(void) {
         case SWEEP:
             runRobotSweep();
             break;
+        case HOME:
+            runRobotHome();
         case POSITION:
             runRobotPosition();
             break;
@@ -1195,8 +1198,10 @@ void runRobotSweep(void) {
         stopRobot();
         sweep_mode = 0; //not sure if we need this?
         if (ball_located == 1 && hole_located == 1) { //last check 
-            curr_state = POSITION; //go push
-            push_mode = 1; //first step of run robot position
+            goToPoint(0, 0, 0.25, true); // G: go home first
+            //goToPoint(float xg, float yg, float speed, bool slowdown)
+            curr_state = HOME; //go push 
+            //push_mode = 1; //first step of run robot position
         } 
         else {
             curr_state = STOPPED; //can't line up a push without both
@@ -1207,9 +1212,20 @@ void runRobotSweep(void) {
     }
 }
 
+int16_t home_x = 0.5;
+int16_t home_y = 0.5;
+
 //Inputs: none 
 void runRobotHome(void) {
-    
+    goToPoint(home_x, home_y, 0.25, true);
+
+    //TODO: add some logic here to make it go to the nearest wall, then wall follow until origin point
+    if ((fabs(x - home_x) < 0.1) && (fabs(y - home_y) < 0.1)) {  // may need to add some acceptable tolerance here idk
+        curr_state = POSITION;
+        push_mode = 1;
+    }
+    //curr_state = POSITION;
+    //push_mode = 1
 }
 
 //S: posiiton to hit ball ------------------------------
@@ -1321,7 +1337,7 @@ void readCamera(void) {
         } else { //not in this packet
             ball_count = 0;
             if (ball_miss < 1000) ball_miss++;
-            if (ball_miss >= cam_frames) ball_seen = 0;
+            //if (ball_miss >= cam_frames) ball_seen = 0;
         }
     } else if (ball_age < cam_timeout) { //no packet this tick, count how long
         ball_age++;
@@ -1346,7 +1362,7 @@ void readCamera(void) {
         } else {
             hole_count = 0;
             if (hole_miss < 1000) hole_miss++;
-            if (hole_miss >= cam_frames) hole_seen = 0;
+            //if (hole_miss >= cam_frames) hole_seen = 0; this is resetting it
         }
     } else if (hole_age < cam_timeout) {
         hole_age++;
