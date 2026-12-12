@@ -221,7 +221,7 @@ float Kh = 0.6;          //heading gain: how hard it steers toward a heading
 float turn_max = 0.25;   //largest turn a motion function can command (m/s)
 float lane_width = 0.30;     //lane spacing (m), set from the camera footprint
 float wall_stop_mm = 250.0;   //stop this far from the front wall (mm)
-float goal_tol = 0.1;        //goToPoint: arrived within this distance of the goal (m)
+float goal_tol = 0.05;        //goToPoint: arrived within this distance of the goal (m)
 float goal_near = 0.12;       //goToPoint: drives straight in, no steering, within this distance (m)
 float front_sensor_offset = 0.051; //front sensor ahead of robot center (m), 2 in
 float right_sensor_offset = 0.1016; //right sensor right of robot center (m), 4 in
@@ -271,7 +271,6 @@ int16_t hole_seen = 0;
 int16_t hole_age = 0;
 int16_t cam_frames = 3;    //packets in a row needed to change ball_seen / hole_seen
 int16_t cam_timeout = 50;  //no packet for this many ticks (50 x 4 ms = 200 ms): seen goes to 0
-int16_t avoid_performed = 0;
 
 //LLA: tuning values for centerBlob, ballDist and holeDist
 float Kcam = 0.002;          //centerBlob turn gain (m/s per column)
@@ -323,7 +322,6 @@ float ballDist(float area);
 float holeDist(float area);
 void locateBall(void);
 void locateHole(void);
-int16_t objectAvoid(void);
  //END motion declarations ----------------------------------------------------------------------
 
 //STATE MACHINE VARIABLES + FNs: --------------------
@@ -1033,8 +1031,8 @@ __interrupt void SWI_isr(void) {
         case SWEEP:
             runRobotSweep();
             break;
-        //case HOME:
-          //  runRobotHome();
+        case HOME:
+            runRobotHome();
         case POSITION:
             runRobotPosition();
             break;
@@ -1092,7 +1090,7 @@ __interrupt void SWI_isr(void) {
         DataToPython.floatData[4] = ball_y;
         DataToPython.floatData[5] = hole_x;
         DataToPython.floatData[6] = hole_y;
-        DataToPython.floatData[7] = 100.0 * curr_state + 10.0*sweep_phase + avoid_performed; //status
+        DataToPython.floatData[7] = 10.0 * curr_state + sweep_phase; //status
         PYsenddata[0] = '*'; // header for PYdata
         PYsenddata[1] = '$';
         for (int i = 0; i < PYNUM_TOFROM_FLOATS * 4; i++) {
@@ -1180,12 +1178,6 @@ void runRobotSweep(void) {
             if (hole_located == 1) {
                 sweep_mode = 4; //aka done
             } else {
-                if ((fabs(ball_y - y) < 0.3048) && (avoid_performed == 0)) {
-                    int16_t temp2 = objectAvoid();
-                    if (temp2 == MOTION_DONE) {
-                        avoid_performed = 1;
-                    } 
-                }
                 sweep_mode = 1; //keep sweeping
             }
         }
@@ -1206,11 +1198,10 @@ void runRobotSweep(void) {
         stopRobot();
         sweep_mode = 0; //not sure if we need this?
         if (ball_located == 1 && hole_located == 1) { //last check 
-            // goToPoint(0, 0, 0.25, true); // G: go home first
-            // //goToPoint(float xg, float yg, float speed, bool slowdown)
-            // curr_state = HOME; //go push 
-            push_mode = 1; //first step of run robot position
-            curr_state = POSITION;
+            goToPoint(0, 0, 0.25, true); // G: go home first
+            //goToPoint(float xg, float yg, float speed, bool slowdown)
+            curr_state = HOME; //go push 
+            //push_mode = 1; //first step of run robot position
         } 
         else {
             curr_state = STOPPED; //can't line up a push without both
@@ -1237,10 +1228,9 @@ void runRobotHome(void) {
     //push_mode = 1
 }
 
-//position to hit ball ------------------------------
+//S: posiiton to hit ball ------------------------------
 void runRobotPosition(void) {
-    int16_t temp1; //what goToPoint returned this tick
-    int16_t temp2; //what goToPoint returned this tick
+    int16_t temp; //what goToPoint returned this tick
     switch (push_mode){
         case 1: //go to position
             //do math to calculate the line between hole and ball, calculate position behind the ball
@@ -1252,13 +1242,12 @@ void runRobotPosition(void) {
             //make sure not over max speed
             push_speed = fmin(push_speed, max_speed);
 
-            temp1 = objectAvoid(); //avoids ball
             //go to that position, slow down once getting there
-            if (temp1 == MOTION_DONE) {
-                temp2 = goToPoint(setup_x, setup_y, 0.25, true);
-            } else if (temp2 == MOTION_DONE) {
+            temp = goToPoint(setup_x, setup_y, 0.25, true);
+
+            if (temp == MOTION_DONE) {
                 push_mode = 2; //now turn to correct heading
-            } else if (temp1 == MOTION_BLOCKED || temp2 == MOTION_BLOCKED) { //wall in the way: give up
+            } else if (temp == MOTION_BLOCKED) { //wall in the way: give up
                 push_mode = 1;
                 curr_state = STOPPED;
             }
@@ -1456,22 +1445,13 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
     driveHeading(atan2(dy, dx), v);
     return MOTION_RUNNING;
 }
-//avoids ball during sweep and going to push position
-int16_t objectAvoid(void) {
-    float down = 0.3048; 
-    float avoid_x = ball_x;    //step from the robot to the ball
-    if (hole_y > ball_y) {
-        down = -down;
-    }
-    float avoid_y = ball_y + down;
-    return goToPoint(avoid_x, avoid_y, 0.25, true);
-}
+
 //setup point: where the robot should stand to push the ball into the hole. It is on the straight line
 //from the hole through the ball, 'back' m past the ball. Math only, does not move the robot
 //Inputs: none (uses ball_x, ball_y, hole_x, hole_y)
 //Outputs: setup_x, setup_y (spot), setup_h (heading); returns the hole to ball distance (m)
 float setupPoint() {
-    float back = 0.3048;           //12 in -> m
+    float back = 0.2286;           //9 in -> m
     float dx = ball_x - hole_x;    //step from the hole to the ball
     float dy = ball_y - hole_y;
     float d = sqrt(dx*dx + dy*dy); //hole to ball distance

@@ -207,8 +207,8 @@ class MiniGolfGUI:
         for var, v in zip(self.recv_vars, shown):
             var.set(f"{v:.2f}")
         s = int(round(status))
-        state, sweep_phase, avoid_performed = s // 100, (s // 10) % 10, s % 10
-        self.status_var.set(f"state {state}, sweep: {SWEEP_PHASES.get(sweep_phase, sweep_phase)}, avoid_performed: {avoid_performed}")
+        state, phase = s // 10, s % 10
+        self.status_var.set(f"state {state}, sweep: {SWEEP_PHASES.get(phase, phase)}")
 
         self.path_line.set_data(self.path_x, self.path_y)
         self.robot_dot.set_data([x], [y])
