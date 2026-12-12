@@ -334,6 +334,7 @@ typedef enum {
 
 RobotState curr_state = SWEEP; // GC: Start at initial state 
 void runRobotSweep(void);
+void runRobotHome(void);
 void runRobotPosition(void);
 
 // adca1 pie interrupt
@@ -1033,6 +1034,7 @@ __interrupt void SWI_isr(void) {
             break;
         case HOME:
             runRobotHome();
+            break;
         case POSITION:
             runRobotPosition();
             break;
@@ -1212,8 +1214,8 @@ void runRobotSweep(void) {
     }
 }
 
-int16_t home_x = 0.5;
-int16_t home_y = 0.5;
+float home_x = 0.5; //home spot (m), float so 0.5 doesn't round to 0
+float home_y = 0.5;
 
 //Inputs: none 
 void runRobotHome(void) {
@@ -1451,7 +1453,7 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
 //Inputs: none (uses ball_x, ball_y, hole_x, hole_y)
 //Outputs: setup_x, setup_y (spot), setup_h (heading); returns the hole to ball distance (m)
 float setupPoint() {
-    float back = 0.2286;           //9 in -> m
+    float back = 0.3048;           //12 in -> m
     float dx = ball_x - hole_x;    //step from the hole to the ball
     float dy = ball_y - hole_y;
     float d = sqrt(dx*dx + dy*dy); //hole to ball distance
