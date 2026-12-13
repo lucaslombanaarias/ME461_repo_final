@@ -1242,6 +1242,10 @@ void runRobotSweep(void) {
     case 7: //re-locate: drive to 0.45 m from the saved ball, then find it, center on it, measure it again
         temp = goToPoint(relocated_x, relocated_y, 0.25, true);
         if (temp == MOTION_RUNNING) break; //still driving there
+        if (temp == MOTION_BLOCKED) { //something right in front (usually the ball): back up until it's clear
+            Vref = -0.1;
+            break;
+        }
         relocated_count++;
         if (ball_seen == 0) { //not in view: look at the saved spot, then to the right, then to the left
             offset = 0.0;
@@ -1289,9 +1293,8 @@ void runRobotPosition(void) {
 
             if (temp == MOTION_DONE) {
                 push_mode = 2; //now turn to correct heading
-            } else if (temp == MOTION_BLOCKED) { //wall in the way: give up
-                push_mode = 1;
-                curr_state = STOPPED;
+            } else if (temp == MOTION_BLOCKED) { //something right in front (usually the ball): back up until it's clear
+                Vref = -0.1;
             }
             break;
         case 2: //turn to correct heading
