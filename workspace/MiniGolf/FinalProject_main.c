@@ -1450,7 +1450,7 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
         stopRobot();
         return MOTION_BLOCKED;
     }
-    if ((fabs(ball_x - x) < 0.3) && (fabs(ball_y - y) < 0.3)) {
+    if ((fabs(ball_x - x) < 0.2) && (fabs(ball_y - y) < 0.2)) {
         //normalize vector to control distance, rotate vector to get perpendicular, calculate avoidance point
         // avoid_x = setup_x + (-dy/d)*0.3048;
         // avoid_y = setup_y + (dx/d)*0.3048;
@@ -1473,7 +1473,7 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
 //Inputs: none (uses ball_x, ball_y, hole_x, hole_y)
 //Outputs: setup_x, setup_y (spot), setup_h (heading); returns the hole to ball distance (m)
 float setupPoint() {
-    float back = 0.3048;           //12 in -> m
+    float back = 0.4;           //12 in -> m changing to .4 to give it more distance to not conflict with avoidance code
     float dx = ball_x - hole_x;    //step from the hole to the ball
     float dy = ball_y - hole_y;
     float d = sqrt(dx*dx + dy*dy); //hole to ball distance
