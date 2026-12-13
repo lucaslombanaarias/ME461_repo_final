@@ -1144,6 +1144,7 @@ __interrupt void SWI_isr(void) {
 void runRobotSweep(void) {
     int16_t temp; //what sweepStep / centerBlob returned this tick
     float dist; //robot to saved ball distance, for the re-locate
+    float offset; //re-locate: how far right/left of the saved ball to look (rad)
     //G: If robot sweeps whole pen but finds nothing
     if (lane >= maxLane) {
         sweep_mode = 5;
@@ -1242,13 +1243,16 @@ void runRobotSweep(void) {
         temp = goToPoint(relocated_x, relocated_y, 0.25, true);
         if (temp == MOTION_RUNNING) break; //still driving there
         relocated_count++;
-        if (ball_seen == 0) {
-            turnTo(atan2(ball_y - y, ball_x - x)); //not in view yet: face the saved spot
+        if (ball_seen == 0) { //not in view: look at the saved spot, then to the right, then to the left
+            offset = 0.0;
+            if (relocated_count > 250) offset = -0.6; //after 1 s: look about 35 deg right
+            if (relocated_count > 750) offset = 0.6;  //after 3 s: look about 35 deg left
+            turnTo(atan2(ball_y - y, ball_x - x) + offset);
         } else if (centerBlob(ball_col, ball_seen) == MOTION_DONE) {
             locateBall(); //fresh ball_x, ball_y
             sweep_mode = 4; //go push
         }
-        if (relocated_count >= 750) sweep_mode = 4; //3 s and still no ball: push with the old spot
+        if (relocated_count >= 1250) sweep_mode = 4; //5 s and still no ball: push with the old spot
         break;
     }
 }
