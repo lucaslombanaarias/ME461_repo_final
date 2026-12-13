@@ -1743,8 +1743,8 @@ float holeDist(float area) {
 //Outputs: ball_x, ball_y (m)
 void locateBall(void) {
     float d = ballDist(ball_size) + cam_offset; //robot center to ball (m)
-    ball_x = x + d*cos(bearing);
-    ball_y = y + d*sin(bearing);
+    ball_x = x + d*cosf(bearing);
+    ball_y = y + d*sinf(bearing);
 }
 
 //hole position in the arena, same as locateBall. Call once, right when centerBlob(hole_col, hole_seen) returns DONE.
@@ -1752,8 +1752,8 @@ void locateBall(void) {
 //Outputs: hole_x, hole_y (m)
 void locateHole(void) {
     float d = holeDist(hole_size) + cam_offset; //robot center to hole (m)
-    hole_x = x + d*cos(bearing);
-    hole_y = y + d*sin(bearing);
+    hole_x = x + d*cosf(bearing);
+    hole_y = y + d*sinf(bearing);
 }
 
  //END motion functions =================================================================
