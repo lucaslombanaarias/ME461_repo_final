@@ -21,4 +21,6 @@ echo Robot answered.
 
 py robot_connect.py %ROBOT_IP%
 if errorlevel 9009 python robot_connect.py %ROBOT_IP%
-pause
+rem GUI closed normally: close this window. Something failed: keep it open to read the error.
+if errorlevel 1 pause
+exit
