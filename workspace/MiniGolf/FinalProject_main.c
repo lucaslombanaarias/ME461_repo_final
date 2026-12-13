@@ -238,7 +238,7 @@ float avoid_y = 0.0;
 float avoid_clear = 0.0;
 float avoid_side = 0.0;
 int16_t avoid_on = 1;     //1 = goToPoint steers around the ball, 0 = off (the push drives at the ball on purpose)
-float relocated_x = 0.0;     //re-locate: spot 0.45 m from the saved ball to look at it from (m)
+float relocated_x = 0.0;     //re-locate: spot 0.35 m from the saved ball to look at it from (m)
 float relocated_y = 0.0;
 int16_t relocated_count = 0; //re-locate: ticks spent trying to find and center on the ball
 int16_t sweep_phase = 0;    //sweep step: 0 lane, 1 wait at wall, 2 turn, 3 shift a lane, 4 turn, 5 done
@@ -1205,8 +1205,8 @@ void runRobotSweep(void) {
                 //ball was found a while ago: odometry drifted since, so look at it again before the push
                 dist = sqrt((x - ball_x)*(x - ball_x) + (y - ball_y)*(y - ball_y));
                 if (dist < 0.01) dist = 0.01;
-                relocated_x = ball_x + 0.45*(x - ball_x)/dist; //0.45 m from the ball, on the robot's side
-                relocated_y = ball_y + 0.45*(y - ball_y)/dist;
+                relocated_x = ball_x + 0.35*(x - ball_x)/dist; //0.35 m from the ball, on the robot's side (camera about 12 in away: the range the ball was measured at)
+                relocated_y = ball_y + 0.35*(y - ball_y)/dist;
                 relocated_count = 0;
                 sweep_mode = 7; //re-locate the ball, then push
             } else {
@@ -1239,7 +1239,7 @@ void runRobotSweep(void) {
         temp = goToPoint(position_offset_x, ball_y, .25, true);
         if (temp != MOTION_RUNNING) sweep_mode = 1; //past the ball: keep sweeping
         break;
-    case 7: //re-locate: drive to 0.45 m from the saved ball, then find it, center on it, measure it again
+    case 7: //re-locate: drive to 0.35 m from the saved ball, then find it, center on it, measure it again
         temp = goToPoint(relocated_x, relocated_y, 0.25, true);
         if (temp == MOTION_RUNNING) break; //still driving there
         if (temp == MOTION_BLOCKED) { //something right in front (usually the ball): back up until it's clear
