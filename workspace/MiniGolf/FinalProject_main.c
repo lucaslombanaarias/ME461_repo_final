@@ -1339,9 +1339,9 @@ void runRobotPosition(void) {
             //beyondball_y
             if (((x - ball_x) < 0) && ((y - ball_y) < 0)) {
                 temp = goToPoint(ball_x + beyondball_x, ball_y + beyondball_y, push_speed, false); //drive to point without slowing down at end
-            }  else if ((x - ball_x) < 0) && ((y - ball_y) > 0) {
+            }  else if (((x - ball_x) < 0) && ((y - ball_y) > 0)) {
                 temp = goToPoint(ball_x + beyondball_x, ball_y - beyondball_y, push_speed, false); //drive to point without slowing down at end
-            } else if ((x - ball_x) > 0) && ((y - ball_y) > 0) {
+            } else if (((x - ball_x) > 0) && ((y - ball_y) > 0)) {
                 temp = goToPoint(ball_x - beyondball_x, ball_y - beyondball_y, push_speed, false); //drive to point without slowing down at end
             }   else { // > >
                 temp = goToPoint(ball_x - beyondball_x, ball_y - beyondball_y, push_speed, false); //drive to point without slowing down at end
