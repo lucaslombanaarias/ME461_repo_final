@@ -238,6 +238,9 @@ float avoid_y = 0.0;
 float avoid_clear = 0.0;
 float avoid_side = 0.0;
 int16_t avoid_on = 1;     //1 = goToPoint steers around the ball, 0 = off (the push drives at the ball on purpose)
+float relocated_x = 0.0;     //re-locate: spot 0.45 m from the saved ball to look at it from (m)
+float relocated_y = 0.0;
+int16_t relocated_count = 0; //re-locate: ticks spent trying to find and center on the ball
 int16_t sweep_phase = 0;    //sweep step: 0 lane, 1 wait at wall, 2 turn, 3 shift a lane, 4 turn, 5 done
 int16_t lane = 0;        //sweep lane (even = +x, odd = -x) //This is laneNum
 int16_t maxLane = 8; //G: this limits the num of lanes in case sweep finds nothing
@@ -275,6 +278,7 @@ int16_t hole_miss = 0;
 int16_t hole_seen = 0;
 int16_t hole_age = 0;
 int16_t cam_frames = 3;    //packets in a row needed to change ball_seen / hole_seen
+int16_t cam_lost = 15;     //empty packets in a row before ball_seen / hole_seen go back to 0
 int16_t cam_timeout = 50;  //no packet for this many ticks (50 x 4 ms = 200 ms): seen goes to 0
 
 //LLA: tuning values for centerBlob, ballDist and holeDist
@@ -1139,6 +1143,7 @@ __interrupt void SWI_isr(void) {
 //G: using ball_seen & hole_seen, which are updated via readCamera before Sweep State
 void runRobotSweep(void) {
     int16_t temp; //what sweepStep / centerBlob returned this tick
+    float dist; //robot to saved ball distance, for the re-locate
     //G: If robot sweeps whole pen but finds nothing
     if (lane >= maxLane) {
         sweep_mode = 5;
@@ -1196,7 +1201,13 @@ void runRobotSweep(void) {
             locateHole();
             hole_located = 1;
             if (ball_located == 1) {
-                sweep_mode = 4; //aka done
+                //ball was found a while ago: odometry drifted since, so look at it again before the push
+                dist = sqrt((x - ball_x)*(x - ball_x) + (y - ball_y)*(y - ball_y));
+                if (dist < 0.01) dist = 0.01;
+                relocated_x = ball_x + 0.45*(x - ball_x)/dist; //0.45 m from the ball, on the robot's side
+                relocated_y = ball_y + 0.45*(y - ball_y)/dist;
+                relocated_count = 0;
+                sweep_mode = 7; //re-locate the ball, then push
             } else {
                 sweep_mode = 1; //keep sweeping
             }
@@ -1226,6 +1237,18 @@ void runRobotSweep(void) {
         else position_offset_x = -.4 + ball_x;                //odd lanes face -x
         temp = goToPoint(position_offset_x, ball_y, .25, true);
         if (temp != MOTION_RUNNING) sweep_mode = 1; //past the ball: keep sweeping
+        break;
+    case 7: //re-locate: drive to 0.45 m from the saved ball, then find it, center on it, measure it again
+        temp = goToPoint(relocated_x, relocated_y, 0.25, true);
+        if (temp == MOTION_RUNNING) break; //still driving there
+        relocated_count++;
+        if (ball_seen == 0) {
+            turnTo(atan2(ball_y - y, ball_x - x)); //not in view yet: face the saved spot
+        } else if (centerBlob(ball_col, ball_seen) == MOTION_DONE) {
+            locateBall(); //fresh ball_x, ball_y
+            sweep_mode = 4; //go push
+        }
+        if (relocated_count >= 750) sweep_mode = 4; //3 s and still no ball: push with the old spot
         break;
     }
 }
@@ -1357,6 +1380,7 @@ void readCamera(void) {
             ball_count = 0;
             if (ball_miss < 1000) ball_miss++;
             //if (ball_miss >= cam_frames) ball_seen = 0;
+            if (ball_miss >= cam_lost) ball_seen = 0; //missed cam_lost packets in a row: lost it
         }
     } else if (ball_age < cam_timeout) { //no packet this tick, count how long
         ball_age++;
@@ -1382,6 +1406,7 @@ void readCamera(void) {
             hole_count = 0;
             if (hole_miss < 1000) hole_miss++;
             //if (hole_miss >= cam_frames) hole_seen = 0; this is resetting it
+            if (hole_miss >= cam_lost) hole_seen = 0;
         }
     } else if (hole_age < cam_timeout) {
         hole_age++;
