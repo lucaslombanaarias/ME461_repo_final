@@ -1222,8 +1222,8 @@ void runRobotSweep(void) {
         ;
         float position_offset_y = 0.0;
         float position_offset_x = 0.0;
-        if ((lane % 2) == 0) position_offset_x = .3 + ball_x; //even lanes face +x
-        else position_offset_x = -.3 + ball_x;                //odd lanes face -x
+        if ((lane % 2) == 0) position_offset_x = .4 + ball_x; //even lanes face +x. 0.4: outside the 0.3 avoid circle
+        else position_offset_x = -.4 + ball_x;                //odd lanes face -x
         temp = goToPoint(position_offset_x, ball_y, .25, true);
         if (temp != MOTION_RUNNING) sweep_mode = 1; //past the ball: keep sweeping
         break;
@@ -1455,7 +1455,7 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
         stopRobot();
         return MOTION_BLOCKED;
     }
-    if (avoid_on == 1 && db < 0.2) { //near the ball: steer around it (circle, so the setup spot is always reachable)
+    if (avoid_on == 1 && db < 0.3) { //near the ball: steer around it. 0.3: the robot front is about 0.15 m ahead of its center
         //normalize vector to control distance, rotate vector to get perpendicular, calculate avoidance point
         // avoid_x = setup_x + (-dy/d)*0.3048;
         // avoid_y = setup_y + (dx/d)*0.3048;
