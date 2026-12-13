@@ -1178,8 +1178,13 @@ void runRobotSweep(void) {
             locateBall(); 
             ball_located = 1;
             if (hole_located == 1) {
-                sweep_mode = 4; //aka done
+                sweep_mode = 4; //activate go to point ahead of ball
             } else {
+                float position_offset_y = 0.0;
+                float position_offset_x = 0.0;
+                if ((lane % 2) == 0) position_offset_x = .3 + ball_x; //even lanes face +x
+                else position_offset_x = -.3 - ball_x;                  //odd lanes face -x
+                goToPoint(position_offset_x, ball_y, .25, true);
                 sweep_mode = 1; //keep sweeping
             }
         }
@@ -1211,6 +1216,16 @@ void runRobotSweep(void) {
         break; 
     case 5: //failed to find anything state
         stopRobot();
+        break;
+    case 6: //go to point ahead of ball to object avoid
+        ;
+        // float position_offset_y = 0.0;
+        // float position_offset_x = 0.0;
+        // if ((lane % 2) == 0) position_offset_x = .3 + ball_x; //even lanes face +x
+        // else position_offset_x = -.3 - ball_x;                  //odd lanes face -x
+        // goToPoint(position_offset_x, ball_y, .25, true);
+        sweep_mode = 1;
+        break;
     }
 }
 
@@ -1424,10 +1439,12 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
     float v = 0;
     float avoid_x = 0.0;
     float avoid_y = 0.0;
-    if ((fabs(ball_x - x) < 0.1) && (fabs(ball_y - y) < 0.1)) {
+    if ((fabs(ball_x - x) < 0.3) && (fabs(ball_y - y) < 0.3)) {
         //normalize vector to control distance, rotate vector to get perpendicular, calculate avoidance point
-        avoid_x = setup_x + (-dy/d)*0.3048;
-        avoid_y = setup_y + (dx/d)*0.3048;
+        // avoid_x = setup_x + (-dy/d)*0.3048;
+        // avoid_y = setup_y + (dx/d)*0.3048;
+        driveHeading(atan2(dx, dy) + PI/2.0, v);
+
     }
     if (slowdown) { //only slow down near point if specified 
         v = clampf(0.8*d + 0.05, 0.0, speed); //slow down near the goal
