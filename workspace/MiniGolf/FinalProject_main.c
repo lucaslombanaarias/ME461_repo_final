@@ -220,7 +220,7 @@ int16_t pastRobotStateForLEDDisplay = 0;
 #define ARENA_Y      3.3528  //arena inside width across the lanes (m), 11 ft
 
 //LLA: tuning values. The GUI can set drive_speed, Kh, turn_max, KPturn, goal_tol and wall_stop_mm while driving.
-float drive_speed = 0.25;      //cruise speed (m/s)
+float drive_speed = 0.5;      //cruise speed (m/s)
 float Kh = 0.6;          //heading gain: how hard it steers toward a heading
 float turn_max = 0.25;   //largest turn a motion function can command (m/s)
 float lane_width = 0.20;     //lane spacing (m), was 0.30: the camera view is narrow, so closer lanes miss less
@@ -1298,6 +1298,11 @@ void runRobotSweep(void) {
 //     //push_mode = 1
 // }
 
+
+float beyondball_x = 0.0508; //G: m , try to push beyond the ball 2" 
+float beyondball_y = 0.0508;
+
+
 //S: posiiton to hit ball ------------------------------
 void runRobotPosition(void) {
     int16_t temp; //what goToPoint returned this tick
@@ -1328,7 +1333,20 @@ void runRobotPosition(void) {
             break;
         case 3: //push ball
             avoid_on = 0; //the push drives at the ball on purpose: don't steer around it
-            temp = goToPoint(ball_x, ball_y, push_speed, false); //drive to point without slowing down at end
+
+
+            //beyondball_x
+            //beyondball_y
+            if (((x - ball_x) < 0) && ((y - ball_y) < 0)) {
+                temp = goToPoint(ball_x + beyondball_x, ball_y + beyondball_y, push_speed, false); //drive to point without slowing down at end
+            }  else if ((x - ball_x) < 0) && ((y - ball_y) > 0) {
+                temp = goToPoint(ball_x + beyondball_x, ball_y - beyondball_y, push_speed, false); //drive to point without slowing down at end
+            } else if ((x - ball_x) > 0) && ((y - ball_y) > 0) {
+                temp = goToPoint(ball_x - beyondball_x, ball_y - beyondball_y, push_speed, false); //drive to point without slowing down at end
+            }   else { // > >
+                temp = goToPoint(ball_x - beyondball_x, ball_y - beyondball_y, push_speed, false); //drive to point without slowing down at end
+            }
+            //temp = goToPoint(ball_x, ball_y, push_speed, false); //drive to point without slowing down at end
 
             if (temp != MOTION_RUNNING) { //at the ball, or blocked
                 push_mode = 1; //ready for the next run
@@ -1529,6 +1547,7 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
     return MOTION_RUNNING;
 }
 
+
 //setup point: where the robot should stand to push the ball into the hole. It is on the straight line
 //from the hole through the ball, 'back' m past the ball. Math only, does not move the robot
 //Inputs: none (uses ball_x, ball_y, hole_x, hole_y)
@@ -1586,7 +1605,7 @@ void rezeroRightWall(float heading, float win) {
     rw_s_prev = s;
     //fix 1, position
     d = rw_d*0.001 + right_sensor_offset; //mm -> m, wall to robot center
-    fixFromWall(r, d);
+    // fixFromWall(r, d); commenting out for now NAK
     //fix 2, heading: once we've driven 'win' m
     if (fabs(s - rw_s_start) >= win && rw_dist_sum > 0.8*win) {
         //real angle to the wall = atan(change in wall distance / distance driven), minus
@@ -1634,7 +1653,7 @@ int16_t sweepStep(void) {
         stopRobot();
         wall_wait++;
         if (wall_wait >= 25) {
-            if (distfront >= 1.0 && distfront < 1400.0) fixFromWall(h, distfront*0.001 + front_sensor_offset);
+            //if (distfront >= 1.0 && distfront < 1400.0) fixFromWall(h, distfront*0.001 + front_sensor_offset);
             rw_on = 0;
             sweep_phase = 2;
         }
