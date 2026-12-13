@@ -1,7 +1,8 @@
 """Connect to the robot and open the GUI (Lab 6 Ex 6 steps, without PuTTY).
 
 Telnets into NuttX on the ESP32, types tcpLVCOM, then opens minigolf_gui.py.
-The telnet connection stays open while the GUI runs, because closing it stops tcpLVCOM.
+tcpLVCOM keeps running on the robot after you disconnect, so the next run prints
+"bind failed: Error 98" and the GUI just uses the one already running.
 Run:  python robot_connect.py [ROBOT_IP]     (start_robot.bat does this for you)
 """
 import socket
@@ -64,6 +65,23 @@ def wait_for(sock, prompt, timeout):
     return None
 
 
+def read_for(sock, seconds, stop):
+    """Read for up to seconds (less if stop shows up) and return the text."""
+    seen = ''
+    end = time.time() + seconds
+    while time.time() < end and stop not in seen:
+        sock.settimeout(max(0.1, end - time.time()))
+        try:
+            data = sock.recv(1024)
+        except socket.timeout:
+            break
+        if not data:
+            break
+        seen += clean(sock, data)
+    sock.settimeout(None)
+    return seen
+
+
 def drain(sock):
     """Print anything NuttX says while the GUI runs, so its buffer never fills."""
     while True:
@@ -72,7 +90,7 @@ def drain(sock):
         except OSError:
             return
         if not data:
-            print('\n[telnet] robot closed the connection (tcpLVCOM stopped)')
+            print('\n[telnet] robot closed the telnet connection')
             return
         print(clean(sock, data), end='', flush=True)
 
@@ -94,10 +112,15 @@ def main():
     print('Got nsh> prompt, starting', COMMAND)
 
     sock.sendall((COMMAND + '\r\n').encode())
-    time.sleep(1.0)  # give tcpLVCOM a moment to start listening
+    started = read_for(sock, 2.0, 'bind failed')  # give tcpLVCOM a moment to start listening
+    print(started, end='')
+    if 'bind failed' in started:
+        # Error 98: port 10001 is taken by a tcpLVCOM from an earlier session, which keeps running
+        print(f'\n{COMMAND} is already running on the robot from before, the GUI will use that one.')
+        print('If the GUI says Connection Error: press EN on the ESP32, wait 15 s, run again.')
     threading.Thread(target=drain, args=(sock,), daemon=True).start()
 
-    print('Opening the GUI. Close the GUI window to finish (this also stops tcpLVCOM).')
+    print('\nOpening the GUI. Close the GUI window to finish.')
     subprocess.run([sys.executable, str(GUI), HOST])
 
     sock.close()
