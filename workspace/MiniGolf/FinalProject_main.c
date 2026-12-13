@@ -57,6 +57,10 @@ extern uint32_t measure_status_3;
 uint32_t numTimer0calls = 0;
 uint32_t numTimer1calls = 0;
 uint32_t numTimer2calls = 0;
+
+uint32_t initTimerCalls = 0;
+bool initialTrigger = FALSE; 
+
 uint32_t numSWIcalls = 0;
 int32_t numADCAcalls = 0;
 
@@ -341,7 +345,8 @@ typedef enum {
      STOPPED = 3,
 } RobotState;
 
-RobotState curr_state = SWEEP; // GC: Start at initial state 
+RobotState curr_state = STOPPED; //SWEEP; // GC: Start at initial state 
+
 void runRobotSweep(void);
 void runRobotHome(void);
 void runRobotPosition(void);
@@ -1035,7 +1040,15 @@ __interrupt void SWI_isr(void) {
 
     //LLA: read the camera first, so the states below can use ball_seen and hole_seen
     readCamera();
+    initTimerCalls++;
+    
     ball_dist = ballDist(ball_size);
+
+    if ((initTimerCalls > 1000) && (initialTrigger == FALSE)) { //wait 8s to start robot to try and avoid windup 
+        curr_state = SWEEP;
+        initialTrigger = TRUE; 
+    }
+
     //GLC: States are updated within respective functions
     switch (curr_state) {
         case SWEEP:
@@ -1240,7 +1253,10 @@ void runRobotSweep(void) {
         else position_offset_x = -.4 + ball_x;                //odd lanes face -x
         avoid_on = 1;
         temp = goToPoint(position_offset_x, ball_y, .25, true);
-        if (temp != MOTION_RUNNING) sweep_mode = 1; //past the ball: keep sweeping
+        if (temp != MOTION_RUNNING) {
+            sweep_mode = 1; //past the ball: keep sweeping
+            avoid_on = 0;
+        } 
         break;
 
     // case 7: //re-locate: drive to 0.35 m from the saved ball, then find it, center on it, measure it again
