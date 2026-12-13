@@ -1240,24 +1240,9 @@ void runRobotSweep(void) {
         else position_offset_x = -.4 + ball_x;                //odd lanes face -x
         avoid_on = 1;
         temp = goToPoint(position_offset_x, ball_y, .25, true);
-<<<<<<< HEAD
-
-        if (temp != MOTION_RUNNING) {
-            sweep_mode = 1; //past the ball: keep sweeping
-            avoid_on = 0;
-=======
         if (temp != MOTION_RUNNING) sweep_mode = 1; //past the ball: keep sweeping
         break;
-    case 7: //re-locate: drive to 0.35 m from the saved ball, then find it, center on it, measure it again
-        if (ball_seen == 0 && relocated_count == 0) {
-            dist = sqrt((relocated_x - x)*(relocated_x - x) + (relocated_y - y)*(relocated_y - y));
-            to_spot = atan2(relocated_y - y, relocated_x - x);
-            if (dist > 0.6) driveHeading(to_spot, 0.25);
-            else driveHeading(to_spot + 0.5*sin(PI*0.004*numSWIcalls), 0.1);
-            if (dist > 0.1 && (distfront < 1.0 || distfront > 100.0)) break;
->>>>>>> 807e87f89a1e0766dec9f85c8174b37033c28993
-        }
-        break;
+
     // case 7: //re-locate: drive to 0.35 m from the saved ball, then find it, center on it, measure it again
     //     avoid_on = 1;
     //     temp = goToPoint(relocated_x, relocated_y, 0.25, true);
