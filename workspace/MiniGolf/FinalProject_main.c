@@ -238,6 +238,7 @@ float avoid_y = 0.0;
 float avoid_clear = 0.0;
 float avoid_side = 0.0;
 int16_t case6_count = 0;
+int16_t avoid_on = 1;     //1 = goToPoint steers around the ball, 0 = off (the push drives at the ball on purpose)
 int16_t sweep_phase = 0;    //sweep step: 0 lane, 1 wait at wall, 2 turn, 3 shift a lane, 4 turn, 5 done
 int16_t lane = 0;        //sweep lane (even = +x, odd = -x) //This is laneNum
 int16_t maxLane = 8; //G: this limits the num of lanes in case sweep finds nothing
@@ -1269,13 +1270,17 @@ void runRobotPosition(void) {
             break;
         case 2: //turn to correct heading
             //pi controller to achieve angle of ball in the center of the robot's camera
-            if (turnTo(setup_h) == MOTION_DONE) push_mode = 3; //now go push
+            if (turnTo(setup_h) == MOTION_DONE) {
+                avoid_on = 0; //the push drives at the ball on purpose: don't steer around it
+                push_mode = 3; //now go push
+            }
             break;
         case 3: //push ball
             temp = goToPoint(ball_x, ball_y, push_speed, false); //drive to point without slowing down at end
 
             if (temp != MOTION_RUNNING) { //at the ball, or blocked
                 push_mode = 1; //ready for the next run
+                avoid_on = 1; //avoid the ball again
 
                 //update state
                 curr_state = STOPPED;
@@ -1437,6 +1442,7 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
     float dx = xg - x;
     float dy = yg - y;
     float d = sqrt(dx*dx + dy*dy);              //distance to the goal (m)
+    float db = sqrt((ball_x - x)*(ball_x - x) + (ball_y - y)*(ball_y - y)); //distance from the robot to the ball (m)
     float v = speed;
 
     if (slowdown) { //only slow down near point if specified 
@@ -1450,7 +1456,7 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
         stopRobot();
         return MOTION_BLOCKED;
     }
-    if ((fabs(ball_x - x) < 0.2) && (fabs(ball_y - y) < 0.2)) {
+    if (avoid_on == 1 && db < 0.2) { //near the ball: steer around it (circle, so the setup spot is always reachable)
         //normalize vector to control distance, rotate vector to get perpendicular, calculate avoidance point
         // avoid_x = setup_x + (-dy/d)*0.3048;
         // avoid_y = setup_y + (dx/d)*0.3048;
