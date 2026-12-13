@@ -233,6 +233,11 @@ float bearing_offset = 0.0; //bearing = yaw + bearing_offset; set at the start a
 float setup_x = 0.0;  //setupPoint() writes the spot to stand (m) here
 float setup_y = 0.0;
 float setup_h = 0.0;  //heading to face there (rad)
+float avoid_x = 0.0;
+float avoid_y = 0.0;
+float avoid_clear = 0.0;
+float avoid_side = 0.0;
+int16_t case6_count = 0;
 int16_t sweep_phase = 0;    //sweep step: 0 lane, 1 wait at wall, 2 turn, 3 shift a lane, 4 turn, 5 done
 int16_t lane = 0;        //sweep lane (even = +x, odd = -x) //This is laneNum
 int16_t maxLane = 8; //G: this limits the num of lanes in case sweep finds nothing
@@ -1180,12 +1185,7 @@ void runRobotSweep(void) {
             if (hole_located == 1) {
                 sweep_mode = 4; //activate go to point ahead of ball
             } else {
-                float position_offset_y = 0.0;
-                float position_offset_x = 0.0;
-                if ((lane % 2) == 0) position_offset_x = .3 + ball_x; //even lanes face +x
-                else position_offset_x = -.3 - ball_x;                  //odd lanes face -x
-                goToPoint(position_offset_x, ball_y, .25, true);
-                sweep_mode = 1; //keep sweeping
+                sweep_mode = 6;
             }
         }
         break; 
@@ -1219,12 +1219,13 @@ void runRobotSweep(void) {
         break;
     case 6: //go to point ahead of ball to object avoid
         ;
-        // float position_offset_y = 0.0;
-        // float position_offset_x = 0.0;
-        // if ((lane % 2) == 0) position_offset_x = .3 + ball_x; //even lanes face +x
-        // else position_offset_x = -.3 - ball_x;                  //odd lanes face -x
-        // goToPoint(position_offset_x, ball_y, .25, true);
-        sweep_mode = 1;
+        case6_count++;
+        if (case6_count++ == 2000) sweep_mode = 1; //avoid for 8 seconds then go back to case 2
+        float position_offset_y = 0.0;
+        float position_offset_x = 0.0;
+        if ((lane % 2) == 0) position_offset_x = .3 + ball_x; //even lanes face +x
+        else position_offset_x = -.3 + ball_x;                //odd lanes face -x
+        goToPoint(position_offset_x, ball_y, .25, true);
         break;
     }
 }
@@ -1437,14 +1438,12 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
     float dy = yg - y;
     float d = sqrt(dx*dx + dy*dy);              //distance to the goal (m)
     float v = 0;
-    float avoid_x = 0.0;
-    float avoid_y = 0.0;
+
     if ((fabs(ball_x - x) < 0.3) && (fabs(ball_y - y) < 0.3)) {
         //normalize vector to control distance, rotate vector to get perpendicular, calculate avoidance point
         // avoid_x = setup_x + (-dy/d)*0.3048;
         // avoid_y = setup_y + (dx/d)*0.3048;
         driveHeading(atan2(dx, dy) + PI/2.0, v);
-
     }
     if (slowdown) { //only slow down near point if specified 
         v = clampf(0.8*d + 0.05, 0.0, speed); //slow down near the goal
