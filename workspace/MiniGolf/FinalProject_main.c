@@ -283,7 +283,7 @@ int16_t cam_timeout = 50;  //no packet for this many ticks (50 x 4 ms = 200 ms):
 
 //LLA: tuning values for centerBlob, ballDist and holeDist
 float Kcam = 0.002;          //centerBlob turn gain (m/s per column)
-float cam_center_col = 160.0; //image column that is straight ahead of the robot
+float cam_center_col = 200.0; //image column that is straight ahead of the robot
 float cam_deadband = 6.0;    //counts as centered within this many columns
 //LLA: distance from blob area, fit to the Dec 8 measurements (ball 7-12 in, hole 8-16 in from the robot front)
 float ball_k = 18.21;        //ball distance = ball_k/sqrt(area) + ball_c (m)
@@ -1145,6 +1145,7 @@ void runRobotSweep(void) {
     int16_t temp; //what sweepStep / centerBlob returned this tick
     float dist; //robot to saved ball distance, for the re-locate
     float offset; //re-locate: how far right/left of the saved ball to look (rad)
+    float to_spot;
     //G: If robot sweeps whole pen but finds nothing
     if (lane >= maxLane) {
         sweep_mode = 5;
@@ -1240,11 +1241,12 @@ void runRobotSweep(void) {
         if (temp != MOTION_RUNNING) sweep_mode = 1; //past the ball: keep sweeping
         break;
     case 7: //re-locate: drive to 0.35 m from the saved ball, then find it, center on it, measure it again
-        temp = goToPoint(relocated_x, relocated_y, 0.25, true);
-        if (temp == MOTION_RUNNING) break; //still driving there
-        if (temp == MOTION_BLOCKED) { //something right in front (usually the ball): back up until it's clear
-            Vref = -0.1;
-            break;
+        if (ball_seen == 0 && relocated_count == 0) {
+            dist = sqrt((relocated_x - x)*(relocated_x - x) + (relocated_y - y)*(relocated_y - y));
+            to_spot = atan2(relocated_y - y, relocated_x - x);
+            if (dist > 0.6) driveHeading(to_spot, 0.25);
+            else driveHeading(to_spot + 0.5*sin(PI*0.004*numSWIcalls), 0.1);
+            if (dist > 0.1 && (distfront < 1.0 || distfront > 100.0)) break;
         }
         relocated_count++;
         if (ball_seen == 0) { //not in view: look at the saved spot, then to the right, then to the left
