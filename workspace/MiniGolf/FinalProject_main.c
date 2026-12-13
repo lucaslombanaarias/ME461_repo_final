@@ -140,8 +140,8 @@ float Rwh = (0.119 / 2); // meters
 float Wr = 0.173; // meters
 //LLA: robot pose in the arena. Origin = start corner, +x along the first lane, +y to the robot's left.
 //LLA: Meters and radians, bearing + = counterclockwise
-float x = 0; //current x location of robot center (m)
-float y = 0; //current y location of robot center (m)
+float x = 0.0; //current x location of robot center (m)
+float y = 0.0; //current y location of robot center (m)
 float bearing = 0; //heading (rad) = yaw + bearing_offset
 float xdot = 0; //robot speed in x and y (m/s)
 float ydot = 0;
@@ -221,7 +221,7 @@ float Kh = 0.6;          //heading gain: how hard it steers toward a heading
 float turn_max = 0.25;   //largest turn a motion function can command (m/s)
 float lane_width = 0.20;     //lane spacing (m), was 0.30: the camera view is narrow, so closer lanes miss less
 float wall_stop_mm = 250.0;   //stop this far from the front wall (mm)
-float goal_tol = 0.05;        //goToPoint: arrived within this distance of the goal (m)
+float goal_tol = 0.01;        //goToPoint: arrived within this distance of the goal (m)
 float goal_near = 0.12;       //goToPoint: drives straight in, no steering, within this distance (m)
 float front_sensor_offset = 0.051; //front sensor ahead of robot center (m), 2 in
 float right_sensor_offset = 0.1016; //right sensor right of robot center (m), 4 in
@@ -1202,13 +1202,14 @@ void runRobotSweep(void) {
             locateHole();
             hole_located = 1;
             if (ball_located == 1) {
-                //ball was found a while ago: odometry drifted since, so look at it again before the push
-                dist = sqrt((x - ball_x)*(x - ball_x) + (y - ball_y)*(y - ball_y));
-                if (dist < 0.01) dist = 0.01;
-                relocated_x = ball_x + 0.35*(x - ball_x)/dist; //0.35 m from the ball, on the robot's side (camera about 12 in away: the range the ball was measured at)
-                relocated_y = ball_y + 0.35*(y - ball_y)/dist;
-                relocated_count = 0;
-                sweep_mode = 7; //re-locate the ball, then push
+                // //ball was found a while ago: odometry drifted since, so look at it again before the push
+                // dist = sqrt((x - ball_x)*(x - ball_x) + (y - ball_y)*(y - ball_y));
+                // if (dist < 0.01) dist = 0.01;
+                // relocated_x = ball_x + 0.35*(x - ball_x)/dist; //0.35 m from the ball, on the robot's side (camera about 12 in away: the range the ball was measured at)
+                // relocated_y = ball_y + 0.35*(y - ball_y)/dist;
+                // relocated_count = 0;
+                // sweep_mode = 7; //re-locate the ball, then push
+                sweep_mode = 4;
             } else {
                 sweep_mode = 1; //keep sweeping
             }
@@ -1232,56 +1233,63 @@ void runRobotSweep(void) {
         break;
     case 6: //go to point ahead of ball to object avoid
         ;
-        float position_offset_y = 0.0;
+        //float position_offset_y = 0.0;
         float position_offset_x = 0.0;
         if ((lane % 2) == 0) position_offset_x = .4 + ball_x; //even lanes face +x. 0.4: outside the 0.3 avoid circle
         else position_offset_x = -.4 + ball_x;                //odd lanes face -x
+        avoid_on = 1;
         temp = goToPoint(position_offset_x, ball_y, .25, true);
-        if (temp != MOTION_RUNNING) sweep_mode = 1; //past the ball: keep sweeping
-        break;
-    case 7: //re-locate: drive to 0.35 m from the saved ball, then find it, center on it, measure it again
-        temp = goToPoint(relocated_x, relocated_y, 0.25, true);
-        if (temp == MOTION_RUNNING) break; //still driving there
-        if (temp == MOTION_BLOCKED) { //something right in front (usually the ball): back up until it's clear
-            Vref = -0.1;
-            break;
+
+        if (temp != MOTION_RUNNING) {
+            sweep_mode = 1; //past the ball: keep sweeping
+            avoid_on = 0;
         }
-        relocated_count++;
-        if (ball_seen == 0) { //not in view: look at the saved spot, then to the right, then to the left
-            offset = 0.0;
-            if (relocated_count > 250) offset = -0.6; //after 1 s: look about 35 deg right
-            if (relocated_count > 750) offset = 0.6;  //after 3 s: look about 35 deg left
-            turnTo(atan2(ball_y - y, ball_x - x) + offset);
-        } else if (centerBlob(ball_col, ball_seen) == MOTION_DONE) {
-            locateBall(); //fresh ball_x, ball_y
-            sweep_mode = 4; //go push
-        }
-        if (relocated_count >= 1250) sweep_mode = 4; //5 s and still no ball: push with the old spot
         break;
+    // case 7: //re-locate: drive to 0.35 m from the saved ball, then find it, center on it, measure it again
+    //     avoid_on = 1;
+    //     temp = goToPoint(relocated_x, relocated_y, 0.25, true);
+    //     if (temp == MOTION_RUNNING) break; //still driving there
+    //     if (temp == MOTION_BLOCKED) { //something right in front (usually the ball): back up until it's clear
+    //         Vref = -0.1;
+    //         break;
+    //     }
+    //     relocated_count++;
+    //     if (ball_seen == 0) { //not in view: look at the saved spot, then to the right, then to the left
+    //         offset = 0.0;
+    //         if (relocated_count > 250) offset = -0.6; //after 1 s: look about 35 deg right
+    //         if (relocated_count > 750) offset = 0.6;  //after 3 s: look about 35 deg left
+    //         turnTo(atan2(ball_y - y, ball_x - x) + offset);
+    //     } else if (centerBlob(ball_col, ball_seen) == MOTION_DONE) {
+    //         locateBall(); //fresh ball_x, ball_y
+    //         sweep_mode = 4; //go push
+    //     }
+    //     if (relocated_count >= 1250) sweep_mode = 4; //5 s and still no ball: push with the old spot
+    //     break;
     }
 }
 
-float home_x = 0.5; //home spot (m), float so 0.5 doesn't round to 0
-float home_y = 0.5;
+// float home_x = 0.5; //home spot (m), float so 0.5 doesn't round to 0
+// float home_y = 0.5;
 
-//Inputs: none 
-void runRobotHome(void) {
-    goToPoint(home_x, home_y, 0.25, true);
+// //Inputs: none 
+// void runRobotHome(void) {
+//     goToPoint(home_x, home_y, 0.25, true);
 
-    //TODO: add some logic here to make it go to the nearest wall, then wall follow until origin point
-    if ((fabs(x - home_x) < 0.1) && (fabs(y - home_y) < 0.1)) {  // may need to add some acceptable tolerance here idk
-        curr_state = POSITION;
-        push_mode = 1;
-    }
-    //curr_state = POSITION;
-    //push_mode = 1
-}
+//     //TODO: add some logic here to make it go to the nearest wall, then wall follow until origin point
+//     if ((fabs(x - home_x) < 0.1) && (fabs(y - home_y) < 0.1)) {  // may need to add some acceptable tolerance here idk
+//         curr_state = POSITION;
+//         push_mode = 1;
+//     }
+//     //curr_state = POSITION;
+//     //push_mode = 1
+// }
 
 //S: posiiton to hit ball ------------------------------
 void runRobotPosition(void) {
     int16_t temp; //what goToPoint returned this tick
 
     //do math to calculate the line between hole and ball, calculate position behind the ball
+    //sets setup_x, setup_y, setup_h
     holetoball_dist = setupPoint();
     //push, depending on distance, max speed is 2, make sure not over max speed
     push_speed = fmin(holetoball_dist*(max_speed/max_dist), max_speed);
@@ -1289,6 +1297,7 @@ void runRobotPosition(void) {
     switch (push_mode){
         case 1: //go to position
             //go to that position, slow down once getting there
+            avoid_on = 1;
             temp = goToPoint(setup_x, setup_y, 0.25, true);
 
             if (temp == MOTION_DONE) {
@@ -1300,11 +1309,11 @@ void runRobotPosition(void) {
         case 2: //turn to correct heading
             //pi controller to achieve angle of ball in the center of the robot's camera
             if (turnTo(setup_h) == MOTION_DONE) {
-                avoid_on = 0; //the push drives at the ball on purpose: don't steer around it
                 push_mode = 3; //now go push
             }
             break;
         case 3: //push ball
+            avoid_on = 0; //the push drives at the ball on purpose: don't steer around it
             temp = goToPoint(ball_x, ball_y, push_speed, false); //drive to point without slowing down at end
 
             if (temp != MOTION_RUNNING) { //at the ball, or blocked
@@ -1445,7 +1454,7 @@ void driveHeading(float heading, float speed) {
 //Outputs: Vref, turn; returns RUNNING, DONE after 100 ms within 3 deg
 int16_t turnTo(float heading) {
     driveHeading(heading, 0.0);
-    if (fabs(wrapAngle(heading - bearing)) < 0.05) settle_count++; //within 0.05 rad (~3 deg)
+    if (fabs(wrapAngle(heading - bearing)) < 0.015) settle_count++; //within 0.05 rad (~3 deg)
     else settle_count = 0;
     if (settle_count >= 25) { //25 ticks x 4 ms = 100 ms
         settle_count = 0;
@@ -1475,15 +1484,16 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
     float d = sqrt(dx*dx + dy*dy);              //distance to the goal (m)
     float db = sqrt((ball_x - x)*(ball_x - x) + (ball_y - y)*(ball_y - y)); //distance from the robot to the ball (m)
     float v = speed;
+    float h = atan2(dy, dx); //default heading based on given x, y
 
     if (slowdown) { //only slow down near point if specified 
         v = clampf(0.8*d + 0.05, 0.0, speed); //slow down near the goal
     }
-    if (d < goal_tol) {
+    if (d < goal_tol) { //got to the point
         stopRobot();
         return MOTION_DONE;
     }
-    if (distfront > 1.0 && distfront < 100.0) {
+    if (distfront > 1.0 && distfront < 100.0) { //blocked by wall
         stopRobot();
         return MOTION_BLOCKED;
     }
@@ -1491,17 +1501,17 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
         //normalize vector to control distance, rotate vector to get perpendicular, calculate avoidance point
         // avoid_x = setup_x + (-dy/d)*0.3048;
         // avoid_y = setup_y + (dx/d)*0.3048;
+        //avoid_on = 0;
         driveHeading(atan2(dy, dx) + PI/2.0, v);
+        //h = atan2(dy, dx) + PI/2.0; //overwrite heading for avoiding the ball 
         return MOTION_RUNNING;
-
-    }
+    } 
     if (d < goal_near) { //close: no steering, straight in
         turn = 0.0;
         if (fabs(wrapAngle(atan2(dy, dx) - bearing)) > HALFPI) Vref = -v; //went past the goal: back up
         else Vref = v;
-        return MOTION_RUNNING;
     }
-    driveHeading(atan2(dy, dx), v);
+    driveHeading(h, v);
     return MOTION_RUNNING;
 }
 
