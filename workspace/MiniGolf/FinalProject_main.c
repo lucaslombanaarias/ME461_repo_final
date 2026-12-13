@@ -1220,7 +1220,7 @@ void runRobotSweep(void) {
     case 6: //go to point ahead of ball to object avoid
         ;
         case6_count++;
-        if (case6_count++ == 2000) sweep_mode = 1; //avoid for 8 seconds then go back to case 2
+        if (case6_count >= 1000) sweep_mode = 1; //avoid for 4 seconds then go back to case 2
         float position_offset_y = 0.0;
         float position_offset_x = 0.0;
         if ((lane % 2) == 0) position_offset_x = .3 + ball_x; //even lanes face +x
@@ -1437,18 +1437,10 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
     float dx = xg - x;
     float dy = yg - y;
     float d = sqrt(dx*dx + dy*dy);              //distance to the goal (m)
-    float v = 0;
+    float v = speed;
 
-    if ((fabs(ball_x - x) < 0.3) && (fabs(ball_y - y) < 0.3)) {
-        //normalize vector to control distance, rotate vector to get perpendicular, calculate avoidance point
-        // avoid_x = setup_x + (-dy/d)*0.3048;
-        // avoid_y = setup_y + (dx/d)*0.3048;
-        driveHeading(atan2(dx, dy) + PI/2.0, v);
-    }
     if (slowdown) { //only slow down near point if specified 
         v = clampf(0.8*d + 0.05, 0.0, speed); //slow down near the goal
-    } else {
-        v = speed;
     }
     if (d < goal_tol) {
         stopRobot();
@@ -1457,6 +1449,14 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
     if (distfront > 1.0 && distfront < 100.0) {
         stopRobot();
         return MOTION_BLOCKED;
+    }
+    if ((fabs(ball_x - x) < 0.3) && (fabs(ball_y - y) < 0.3)) {
+        //normalize vector to control distance, rotate vector to get perpendicular, calculate avoidance point
+        // avoid_x = setup_x + (-dy/d)*0.3048;
+        // avoid_y = setup_y + (dx/d)*0.3048;
+        driveHeading(atan2(dy, dx) + PI/2.0, v);
+        return MOTION_RUNNING;
+
     }
     if (d < goal_near) { //close: no steering, straight in
         turn = 0.0;
