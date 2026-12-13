@@ -237,7 +237,6 @@ float avoid_x = 0.0;
 float avoid_y = 0.0;
 float avoid_clear = 0.0;
 float avoid_side = 0.0;
-int16_t case6_count = 0;
 int16_t avoid_on = 1;     //1 = goToPoint steers around the ball, 0 = off (the push drives at the ball on purpose)
 int16_t sweep_phase = 0;    //sweep step: 0 lane, 1 wait at wall, 2 turn, 3 shift a lane, 4 turn, 5 done
 int16_t lane = 0;        //sweep lane (even = +x, odd = -x) //This is laneNum
@@ -1186,7 +1185,8 @@ void runRobotSweep(void) {
             if (hole_located == 1) {
                 sweep_mode = 4; //activate go to point ahead of ball
             } else {
-                sweep_mode = 6;
+                if (fabs(ball_y - lane_y) < 0.2) sweep_mode = 6; //ball in this lane: go around it
+                else sweep_mode = 1; //not in the way: keep sweeping
             }
         }
         break; 
@@ -1206,7 +1206,7 @@ void runRobotSweep(void) {
         stopRobot();
         sweep_mode = 0; //not sure if we need this?
         if (ball_located == 1 && hole_located == 1) { //last check 
-            goToPoint(0, 0, 0.25, true); // G: go home first
+            //goToPoint(0, 0, 0.25, true); // G: go home first
             //goToPoint(float xg, float yg, float speed, bool slowdown)
             curr_state = POSITION; //go push 
             push_mode = 1; //first step of run robot position
@@ -1220,13 +1220,12 @@ void runRobotSweep(void) {
         break;
     case 6: //go to point ahead of ball to object avoid
         ;
-        case6_count++;
-        if (case6_count >= 1000) sweep_mode = 1; //avoid for 4 seconds then go back to case 2
         float position_offset_y = 0.0;
         float position_offset_x = 0.0;
         if ((lane % 2) == 0) position_offset_x = .3 + ball_x; //even lanes face +x
         else position_offset_x = -.3 + ball_x;                //odd lanes face -x
-        goToPoint(position_offset_x, ball_y, .25, true);
+        temp = goToPoint(position_offset_x, ball_y, .25, true);
+        if (temp != MOTION_RUNNING) sweep_mode = 1; //past the ball: keep sweeping
         break;
     }
 }
@@ -1479,7 +1478,7 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
 //Inputs: none (uses ball_x, ball_y, hole_x, hole_y)
 //Outputs: setup_x, setup_y (spot), setup_h (heading); returns the hole to ball distance (m)
 float setupPoint() {
-    float back = 0.4;           //12 in -> m changing to .4 to give it more distance to not conflict with avoidance code
+    float back = 0.4;           //0.4 m (about 16 in): more room so the setup spot stays outside the avoid circle
     float dx = ball_x - hole_x;    //step from the hole to the ball
     float dy = ball_y - hole_y;
     float d = sqrt(dx*dx + dy*dy); //hole to ball distance
