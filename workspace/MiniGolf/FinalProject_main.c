@@ -225,7 +225,7 @@ float Kh = 0.6;          //heading gain: how hard it steers toward a heading
 float turn_max = 0.25;   //largest turn a motion function can command (m/s)
 float lane_width = 0.20;     //lane spacing (m), was 0.30: the camera view is narrow, so closer lanes miss less
 float wall_stop_mm = 250.0;   //stop this far from the front wall (mm)
-float goal_tol = 0.07;        //goToPoint: arrived within this distance of the goal (m)
+float goal_tol = 0.01;        //goToPoint: arrived within this distance of the goal (m)
 float goal_near = 0.12;       //goToPoint: drives straight in, no steering, within this distance (m)
 float front_sensor_offset = 0.051; //front sensor ahead of robot center (m), 2 in
 float right_sensor_offset = 0.1016; //right sensor right of robot center (m), 4 in
@@ -260,7 +260,7 @@ float push_speed = 0.0;      //push speed (m/s), set in push step 1
 int16_t ball_has_been_hit = 0;
 float push_start_x = 0.0;
 float push_start_y = 0.0;
-float push_dist = 0.35; //how far it pushes
+float push_dist = 0.5; //how far it pushes
 
 //ball and hole locations
 float ball_x = 0.0;
@@ -1162,7 +1162,6 @@ void runRobotSweep(void) {
     int16_t temp; //what sweepStep / centerBlob returned this tick
     float dist; //robot to saved ball distance, for the re-locate
     float offset; //re-locate: how far right/left of the saved ball to look (rad)
-    float to_spot;
     //G: If robot sweeps whole pen but finds nothing
     if (lane >= maxLane) {
         sweep_mode = 5;
@@ -1345,7 +1344,7 @@ void runRobotPosition(void) {
 
             float pdx = x - push_start_x;
             float pdy = y - push_start_y;
-            if ((pdx*pdx + pdy*pdy >= push_dist*push_dist) || (distfront > 1.0 && distfront < 100.0)) {
+            if (pdx*pdx + pdy*pdy >= push_dist*push_dist) {
                 ball_has_been_hit = 1;
                 push_mode = 1;
                 stopRobot();
@@ -1538,7 +1537,6 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
         turn = 0.0;
         if (fabs(wrapAngle(atan2(dy, dx) - bearing)) > HALFPI) Vref = -v; //went past the goal: back up
         else Vref = v;
-        return MOTION_RUNNING;
     }
     driveHeading(h, v);
     return MOTION_RUNNING;
@@ -1554,7 +1552,7 @@ float setupPoint() {
     float dx = ball_x - hole_x;    //step from the hole to the ball
     float dy = ball_y - hole_y;
     float d = sqrt(dx*dx + dy*dy); //hole to ball distance
-    //if (d < 0.01) d = 0.01;        //ball on the hole: avoid dividing by 0
+    if (d < 0.01) d = 0.01;        //ball on the hole: avoid dividing by 0
     setup_x = ball_x + back*dx/d; //from the ball, 'back' m further in the hole -> ball direction
     setup_y = ball_y + back*dy/d;
     setup_h = atan2(-dy, -dx);    //heading from the ball toward the hole
