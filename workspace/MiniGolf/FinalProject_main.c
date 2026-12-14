@@ -257,6 +257,7 @@ int16_t ball_located = 0; //0 when not found, 1 when found
 int16_t push_mode = 0;  //current push step
 float holetoball_dist = 0.0; //hole to ball distance (m), set in push step 1
 float push_speed = 0.0;      //push speed (m/s), set in push step 1
+int16_t ball_has_been_hit = 0;
 
 //ball and hole locations
 float ball_x = 0.0;
@@ -1236,6 +1237,7 @@ void runRobotSweep(void) {
             //goToPoint(0, 0, 0.25, true); // G: go home first
             //goToPoint(float xg, float yg, float speed, bool slowdown)
             curr_state = POSITION; //go push 
+            if (ball_has_been_hit == 1) break;
             push_mode = 1; //first step of run robot position
         } 
         else {
@@ -1316,6 +1318,7 @@ void runRobotPosition(void) {
     switch (push_mode){
         case 1: //go to position
             //go to that position, slow down once getting there
+            if (ball_has_been_hit == 1) break;
             avoid_on = 1;
             temp = goToPoint(setup_x, setup_y, 0.25, true);
 
@@ -1327,6 +1330,7 @@ void runRobotPosition(void) {
             break;
         case 2: //turn to correct heading
             //pi controller to achieve angle of ball in the center of the robot's camera
+            if (ball_has_been_hit == 1) break;
             if (turnTo(setup_h) == MOTION_DONE) {
                 push_mode = 3; //now go push
             }
@@ -1349,10 +1353,12 @@ void runRobotPosition(void) {
             //temp = goToPoint(ball_x, ball_y, push_speed, false); //drive to point without slowing down at end
 
             if (temp != MOTION_RUNNING) { //at the ball, or blocked
-                push_mode = 1; //ready for the next run
-                avoid_on = 1; //avoid the ball again
+                ball_has_been_hit = 1;
 
+                push_mode = 1; //ready for the next run
+                //avoid_on = 1; //avoid the ball again
                 //update state
+                stopRobot();
                 curr_state = STOPPED;
             }
             break;
@@ -1557,7 +1563,7 @@ float setupPoint() {
     float dx = ball_x - hole_x;    //step from the hole to the ball
     float dy = ball_y - hole_y;
     float d = sqrt(dx*dx + dy*dy); //hole to ball distance
-    if (d < 0.01) d = 0.01;        //ball on the hole: avoid dividing by 0
+    //if (d < 0.01) d = 0.01;        //ball on the hole: avoid dividing by 0
     setup_x = ball_x + back*dx/d; //from the ball, 'back' m further in the hole -> ball direction
     setup_y = ball_y + back*dy/d;
     setup_h = atan2(-dy, -dx);    //heading from the ball toward the hole
