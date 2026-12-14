@@ -249,7 +249,7 @@ int16_t sweep_phase = 0;    //sweep step: 0 lane, 1 wait at wall, 2 turn, 3 shif
 int16_t lane = 0;        //sweep lane (even = +x, odd = -x) //This is laneNum
 int16_t maxLane = 8; //G: this limits the num of lanes in case sweep finds nothing
 float max_dist = 1.5; //max distance betwen hole and ball location (m)
-float max_speed = 2.0; //max speed of car (m/s)
+float max_speed = 1.0; //max speed of car (m/s)
 
 int16_t sweep_mode = 0;  //current sweep step
 int16_t hole_located = 0; //0 when not found, 1 when found
@@ -1340,13 +1340,10 @@ void runRobotPosition(void) {
             if (ball_has_been_hit == 1) break;
 
             avoid_on = 0;
+            driveHeading(setup_h, push_speed);
+
             float pdx = x - push_start_x;
             float pdy = y - push_start_y;
-            float pv = 0.3 + 3.0*sqrt(pdx*pdx + pdy*pdy);
-            if (pv > push_speed) pv = push_speed;
-            driveHeading(setup_h, pv);
-            turn = clampf(2.0*wrapAngle(setup_h - bearing), -0.5, 0.5);
-
             if (pdx*pdx + pdy*pdy >= push_dist*push_dist) {
                 ball_has_been_hit = 1;
                 push_mode = 1;
