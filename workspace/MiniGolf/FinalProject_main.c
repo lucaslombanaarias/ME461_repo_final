@@ -258,6 +258,9 @@ int16_t push_mode = 0;  //current push step
 float holetoball_dist = 0.0; //hole to ball distance (m), set in push step 1
 float push_speed = 0.0;      //push speed (m/s), set in push step 1
 int16_t ball_has_been_hit = 0;
+float push_start_x = 0.0;
+float push_start_y = 0.0;
+float push_dist = 0.35; //how far it pushes
 
 //ball and hole locations
 float ball_x = 0.0;
@@ -1327,29 +1330,24 @@ void runRobotPosition(void) {
             } 
             break;
         case 2: //turn to correct heading
-            //pi controller to achieve angle of ball in the center of the robot's camera
             if (ball_has_been_hit == 1) break;
             if (turnTo(setup_h) == MOTION_DONE) {
+                push_start_x = x;
+                push_start_y = y;
                 push_mode = 3; //now go push
             }
             break;
-        case 3: //push ball
+        case 3: //push ball straight along setup_h for push_dist
             if (ball_has_been_hit == 1) break;
 
-            avoid_on = 0; //the push drives at the ball on purpose: don't steer around it
-            float beyond_dist = 0.1; // 0.1 m (~4 in) past the ball toward the hole
-            float push_x = ball_x;// + beyond_dist * cosf(setup_h);
-            float push_y = ball_y;// + beyond_dist * sinf(setup_h);
+            avoid_on = 0;
+            driveHeading(setup_h, push_speed);
 
-            temp = goToPoint(push_x, push_y, push_speed, false);
-            //temp = goToPoint(ball_x, ball_y, push_speed, false); //drive to point without slowing down at end
-
-            if (temp != MOTION_RUNNING) { //at the ball, or blocked
+            float pdx = x - push_start_x;
+            float pdy = y - push_start_y;
+            if ((pdx*pdx + pdy*pdy >= push_dist*push_dist) || (distfront > 1.0 && distfront < 100.0)) {
                 ball_has_been_hit = 1;
-
-                push_mode = 1; //ready for the next run
-                //avoid_on = 1; //avoid the ball again
-                //update state
+                push_mode = 1;
                 stopRobot();
                 curr_state = STOPPED;
             }
@@ -1540,7 +1538,7 @@ int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
         turn = 0.0;
         if (fabs(wrapAngle(atan2(dy, dx) - bearing)) > HALFPI) Vref = -v; //went past the goal: back up
         else Vref = v;
-        return MOTION_RUNNING; // <-- add this so driveHeading doesn't overwrite it
+        return MOTION_RUNNING;
     }
     driveHeading(h, v);
     return MOTION_RUNNING;
