@@ -220,7 +220,7 @@ int16_t pastRobotStateForLEDDisplay = 0;
 #define ARENA_Y      3.3528  //arena inside width across the lanes (m), 11 ft
 
 //LLA: tuning values. The GUI can set drive_speed, Kh, turn_max, KPturn, goal_tol and wall_stop_mm while driving.
-float drive_speed = 0.5;      //cruise speed (m/s)
+float drive_speed = 0.25;      //cruise speed (m/s)
 float Kh = 0.6;          //heading gain: how hard it steers toward a heading
 float turn_max = 0.25;   //largest turn a motion function can command (m/s)
 float lane_width = 0.20;     //lane spacing (m), was 0.30: the camera view is narrow, so closer lanes miss less
