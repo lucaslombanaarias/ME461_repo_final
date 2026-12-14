@@ -1340,10 +1340,13 @@ void runRobotPosition(void) {
             if (ball_has_been_hit == 1) break;
 
             avoid_on = 0;
-            driveHeading(setup_h, push_speed);
-
             float pdx = x - push_start_x;
             float pdy = y - push_start_y;
+            float pv = 0.3 + 3.0*sqrt(pdx*pdx + pdy*pdy);
+            if (pv > push_speed) pv = push_speed;
+            driveHeading(setup_h, pv);
+            turn = clampf(2.0*wrapAngle(setup_h - bearing), -0.5, 0.5);
+
             if (pdx*pdx + pdy*pdy >= push_dist*push_dist) {
                 ball_has_been_hit = 1;
                 push_mode = 1;
