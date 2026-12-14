@@ -1338,8 +1338,8 @@ void runRobotPosition(void) {
 
             avoid_on = 0; //the push drives at the ball on purpose: don't steer around it
             float beyond_dist = 0.1; // 0.1 m (~4 in) past the ball toward the hole
-            float push_x = ball_x + beyond_dist * cosf(setup_h);
-            float push_y = ball_y + beyond_dist * sinf(setup_h);
+            float push_x = ball_x;// + beyond_dist * cosf(setup_h);
+            float push_y = ball_y;// + beyond_dist * sinf(setup_h);
 
             temp = goToPoint(push_x, push_y, push_speed, false);
             //temp = goToPoint(ball_x, ball_y, push_speed, false); //drive to point without slowing down at end
