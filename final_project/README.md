@@ -6,7 +6,7 @@ ME 461 Final Project, Fall 2026 (UIUC)
 
 Our robot car finds a green golf ball and a pink "hole" on the floor of a walled arena, lines up behind the ball, and pushes it into the hole on its own. It sweeps the arena in lanes and uses an OpenMV camera to find both. A Python GUI shows the robot, ball and hole on a live map over Wi-Fi.
 
-[![The robot in the arena with the green ball and the pink hole](docs/visuals/robot_photo.jpg)](https://www.youtube.com/watch?v=VWn4gn_4Bn4)
+<a href="https://www.youtube.com/watch?v=VWn4gn_4Bn4"><img src="docs/visuals/robot_photo.jpg" alt="The robot in the arena with the green ball and the pink hole" width="450"></a>
 
 ## Results
 
@@ -21,7 +21,7 @@ Our robot car finds a green golf ball and a pink "hole" on the floor of a walled
 
 ## How it works
 
-![System design: sensors, RedBoard, motors, ESP32 and laptop](docs/visuals/system_design.png)
+<img src="docs/visuals/system_design.png" alt="System design: sensors, RedBoard, motors, ESP32 and laptop" width="650">
 
 Every 4 ms the RedBoard updates the robot's position from the encoders and gyro, reads the camera, runs the current state, and controls the wheel speeds.
 
@@ -31,7 +31,7 @@ Every 4 ms the RedBoard updates the robot's position from the encoders and gyro,
 | `POSITION` (2) | Once both are found: drives to a spot 0.4 m behind the ball, turns to face the hole, then drives straight for 0.5 m to push the ball. |
 | `STOPPED` (3) | Motors hold at zero. The robot ends here after the push, or if the sweep doesn't find both. |
 
-![State machine: SWEEP, POSITION and STOPPED, with the steps inside each](docs/visuals/state_machine.png)
+<img src="docs/visuals/state_machine.png" alt="State machine: SWEEP, POSITION and STOPPED, with the steps inside each" width="650">
 
 - **Ball and hole position:** the camera sends each blob's area and center. A curve fit to our measurements turns the area into a distance, and the robot's position and heading turn that into an (x, y) in the arena.
 - **Push speed:** depends on the ball-to-hole distance, up to 1 m/s at 1.5 m or more.
