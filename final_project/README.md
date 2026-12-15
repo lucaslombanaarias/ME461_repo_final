@@ -6,7 +6,11 @@ ME 461 Final Project, Fall 2026 (UIUC)
 
 Our robot car finds a green golf ball and a pink "hole" on the floor of a walled arena, lines up behind the ball, and pushes it into the hole on its own. It sweeps the arena in lanes and uses an OpenMV camera to find both. A Python GUI shows the robot, ball and hole on a live map over Wi-Fi.
 
+[![The robot in the arena with the green ball and the pink hole](docs/visuals/robot_photo.jpg)](https://www.youtube.com/watch?v=VWn4gn_4Bn4)
+
 ## Results
+
+**[Watch a full run on YouTube](https://www.youtube.com/watch?v=VWn4gn_4Bn4)** (22 s)
 
 | Goal | Type | Result |
 |------|------|--------|
@@ -111,7 +115,7 @@ Dated work records are in [`progress_log.md`](progress_log.md).
 | `workspace/MiniGolf/` | CCS project with the robot code |
 | `final_project/openmv/` | Camera scripts |
 | `final_project/python_gui/` | GUI and connection scripts |
-| `final_project/cad/` | CAD notes |
+| `final_project/cad/` | CAD files for the 3D-printed parts |
 | `final_project/docs/` | Assignment and pitch |
 | Everything else | ME 461 course files |
 

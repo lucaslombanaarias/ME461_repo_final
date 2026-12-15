@@ -5,6 +5,10 @@ A robot car that finds a golf ball and a hole with a camera, lines up, and pushe
 
 Grace Carsello · Lucas Lombana Arias · Nick Karamanian · Simi Kama
 
+[![The robot in the arena with the green ball and the pink hole](final_project/docs/visuals/robot_photo.jpg)](https://www.youtube.com/watch?v=VWn4gn_4Bn4)
+
+**[Watch a full run on YouTube](https://www.youtube.com/watch?v=VWn4gn_4Bn4)** (22 s)
+
 ![Simulated run: the robot sweeps, goes around the ball, finds the hole and pushes the ball in](final_project/docs/visuals/simulated_run.gif)
 
 *Simulated run at 8× speed, made with Claude. Not recorded robot data.*
