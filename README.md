@@ -5,6 +5,10 @@ A robot car that finds a golf ball and a hole with a camera, lines up, and pushe
 
 Grace Carsello · Lucas Lombana Arias · Nick Karamanian · Simi Kama
 
+![Simulated run: the robot sweeps, goes around the ball, finds the hole and pushes the ball in](final_project/docs/visuals/simulated_run.gif)
+
+*Simulated run at 8× speed, made with Claude. Not recorded robot data.*
+
 **[Full project README](final_project/README.md)**: how it works, how to run it, and results.
 
 The robot code is in [`workspace/MiniGolf/FinalProject_main.c`](workspace/MiniGolf/FinalProject_main.c). The rest of the repo is mostly ME 461 course files.

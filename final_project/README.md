@@ -6,10 +6,6 @@ ME 461 Final Project, Fall 2026 (UIUC)
 
 Our robot car finds a green golf ball and a pink "hole" on the floor of a walled arena, lines up behind the ball, and pushes it into the hole on its own. It sweeps the arena in lanes and uses an OpenMV camera to find both. A Python GUI shows the robot, ball and hole on a live map over Wi-Fi.
 
-![Simulated run: the robot sweeps, goes around the ball, finds the hole and pushes the ball in](docs/visuals/simulated_run.gif)
-
-*Simulated run at 8× speed, made with Claude. Not recorded robot data.*
-
 ## Results
 
 | Goal | Type | Result |
