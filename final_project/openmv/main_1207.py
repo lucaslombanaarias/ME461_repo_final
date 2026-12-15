@@ -47,13 +47,7 @@ while True:
                 offcount = 0
     framecount = framecount + 1
     img = csi0.snapshot()
-    #roi is Region of Interest  (x,y,w,h) x,y is 0,0 at the Left, Top corner.  x is columns
-    # y is rows.  w = width is postive to the right, h = height is positive down.
-    # only pixels within the roi are processed.  So (0,60,160,60) only processes the bottom
-    # half of the 160X120 image.  You can change this to process more or less of the image
-    # blobs1 = img.find_blobs([threshold1], roi=(0,120,320,120), pixels_threshold=200, area_threshold=200)
-    # blobs2 = img.find_blobs([threshold2], roi=(0,120,320,120), pixels_threshold=200, area_threshold=200)
-
+    # roi = Region of Interest (x,y,w,h). No roi is set now, so the full 320x240 image is searched.
     blobs1 = img.find_blobs([threshold1], pixels_threshold=200, area_threshold=2000) # NK: Removed Region of Interest (ROI)
     blobs2 = img.find_blobs([threshold2], pixels_threshold=200, area_threshold=2000) # NK: Now uses full frame for blob sensing
     #ball
@@ -68,13 +62,11 @@ while True:
             if i < blobs1_found:
                 b = blob1_largest[i]
                 a = float(b.area)
-                # dist1 = ball_k/math.sqrt(a) + ball_c - 0.04572
                 #NK: The following equation is within .2" on all seeable d
                 dist1 = 5.560131182438e-14 * a**4 - 9.855606259044e-10 * a**3 + 6.333867713529e-06 * a**2 - 0.01922600277846 * a + 33.02449706429 + .4
                 print("ball dist:", dist1)
                 x_cnt = float(b.cx)
                 y_cnt = float(b.cy)
-                # print(b.cx,b.cy)
                 img.draw_rectangle(b[0:4]) # rect on x,y,w,h
                 img.draw_cross((b.cx, b.cy))
             else:
@@ -106,10 +98,8 @@ while True:
             if i < blobs2_found:
                 b = blob2_largest[i]
                 a = float(b.area)
-                # dist2 = hole_k/pow(a, 1.0/3.0) - hole_c
                 dist2 = 7.778203837396425e-16 *a**4 + -3.4182843425438096e-11 *a**3 + 5.248339316999708e-07 *a**2 + -0.004011710176759947 *a + 22.289934890266228
                 print("dist2:", dist2)
-                # print("hole area:", a)
                 x_cnt = float(b.cx)
                 y_cnt = float(b.cy)
                 img.draw_rectangle(b[0:4]) # rect on x,y,w,h
@@ -131,5 +121,3 @@ while True:
         uart.write(b)
         b = ustruct.pack(blob_packet, 0.0, 0.0, 0.0)
         uart.write(b)
-    #roi is left, top, width, height
-    #print(clock.fps())              # Note: OpenMV Cam runs about half as fast when connected

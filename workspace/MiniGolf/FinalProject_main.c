@@ -151,7 +151,7 @@ float xdot = 0; //robot speed in x and y (m/s)
 float ydot = 0;
 float xdot_1 = 0; //same, 4 ms ago
 float ydot_1 = 0;
-float distright = 0; //right sensor reading (mm)
+float distright = 0; //sideways distance from the right sensor to the wall (mm)
 float distfront = 0; //front sensor reading (mm)
 float KPturn = 3.0; //wheel PI turn gain: how hard the wheels correct to make the commanded turn
 float ball_dist = 0.0;
@@ -243,15 +243,15 @@ int16_t avoid_on = 1;     //1 = goToPoint steers around the ball, 0 = off (the p
 int16_t sweep_phase = 0;    //sweep step: 0 lane, 1 wait at wall, 2 turn, 3 shift a lane, 4 turn, 5 done
 int16_t lane = 0;        //sweep lane (even = +x, odd = -x) //This is laneNum
 int16_t maxLane = 8; //G: this limits the num of lanes in case sweep finds nothing
-float max_dist = 1.5; //max distance betwen hole and ball location (m)
+float max_dist = 1.5; //hole to ball distance where the push reaches max_speed (m)
 float max_speed = 1.0; //max speed of car (m/s)
 
 int16_t sweep_mode = 0;  //current sweep step
 int16_t hole_located = 0; //0 when not found, 1 when found
 int16_t ball_located = 0; //0 when not found, 1 when found
 int16_t push_mode = 0;  //current push step
-float holetoball_dist = 0.0; //hole to ball distance (m), set in push step 1
-float push_speed = 0.0;      //push speed (m/s), set in push step 1
+float holetoball_dist = 0.0; //hole to ball distance (m), set every tick in runRobotPosition
+float push_speed = 0.0;      //push speed (m/s), set every tick in runRobotPosition
 float push_start_x = 0.0;
 float push_start_y = 0.0;
 float push_dist = 0.5; //how far it pushes
@@ -269,7 +269,7 @@ float ball_col = 0.0;   //column of its center, 0 = left edge, 319 = right edge
 float ball_row = 0.0;   //row of its center, 0 = top, 239 = bottom; bigger row = closer to the robot
 int16_t ball_count = 0; //packets in a row that saw the ball
 int16_t ball_miss = 0;  //packets in a row that did not see it
-int16_t ball_seen = 0;  //1 after cam_frames packets in a row saw the ball, 0 after cam_frames in a row missed it
+int16_t ball_seen = 0;  //1 after cam_frames packets in a row saw the ball, goes to 0 after cam_lost (15) misses in a row
 int16_t ball_age = 0;   //ticks since the last ball packet arrived
 float hole_area = 0.0;  //same for the hole color
 float hole_size = 0.0;
@@ -279,7 +279,7 @@ int16_t hole_count = 0;
 int16_t hole_miss = 0;
 int16_t hole_seen = 0;
 int16_t hole_age = 0;
-int16_t cam_frames = 3;    //packets in a row needed to change ball_seen / hole_seen
+int16_t cam_frames = 3;    //packets in a row needed to set ball_seen and hole_seen to 1
 int16_t cam_lost = 15;     //empty packets in a row before ball_seen / hole_seen go back to 0
 int16_t cam_timeout = 50;  //no packet for this many ticks (50 x 4 ms = 200 ms): seen goes to 0
 
@@ -1185,7 +1185,7 @@ void runRobotSweep(void) {
             locateBall(); 
             ball_located = 1;
             if (hole_located == 1) {
-                sweep_mode = 4; //activate go to point ahead of ball
+                sweep_mode = 4; //both found: go push
             } else {
                 if (fabs(ball_y - lane_y) < lane_width) sweep_mode = 6; //ball in this lane: go around it
                 else sweep_mode = 1; //not in the way: keep sweeping
@@ -1233,7 +1233,7 @@ void runRobotSweep(void) {
     }
 }
 
-//S: posiiton to hit ball ------------------------------
+//S: position to hit ball ------------------------------
 void runRobotPosition(void) {
     int16_t temp; //what goToPoint returned this tick
 
