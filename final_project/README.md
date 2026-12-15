@@ -6,6 +6,10 @@ ME 461 Final Project, Fall 2026 (UIUC)
 
 Our robot car finds a green golf ball and a pink "hole" on the floor of a walled arena, lines up behind the ball, and pushes it into the hole on its own. It sweeps the arena in lanes and uses an OpenMV camera to find both. A Python GUI shows the robot, ball and hole on a live map over Wi-Fi.
 
+![Simulated run: the robot sweeps, goes around the ball, finds the hole and pushes the ball in](docs/visuals/simulated_run.gif)
+
+*Simulated run at 8× speed, made with Claude. Not recorded robot data.*
+
 ## Results
 
 | Goal | Type | Result |
@@ -17,14 +21,7 @@ Our robot car finds a green golf ball and a pink "hole" on the floor of a walled
 
 ## How it works
 
-```
- Front distance sensor ─┐              ┌─ OpenMV camera (color blobs)
- Right distance sensor ─┴─ CAN ─┐  ┌─ UART ─┘
-                                ▼  ▼
- Gyro + wheel encoders ──► RedBoard (F28379D, C) ──► motors
-                                 │
-                               ESP32 ── Wi-Fi ── Python GUI
-```
+![System design: sensors, RedBoard, motors, ESP32 and laptop](docs/visuals/system_design.png)
 
 Every 4 ms the RedBoard updates the robot's position from the encoders and gyro, reads the camera, runs the current state, and controls the wheel speeds.
 
@@ -33,6 +30,8 @@ Every 4 ms the RedBoard updates the robot's position from the encoders and gyro,
 | `SWEEP` (1) | Drives back and forth in lanes 0.20 m apart. When it sees the ball or hole, it stops, turns until it is centered in the image, and saves its position. If the ball is in the current lane, it drives around it and keeps sweeping. |
 | `POSITION` (2) | Once both are found: drives to a spot 0.4 m behind the ball, turns to face the hole, then drives straight for 0.5 m to push the ball. |
 | `STOPPED` (3) | Motors hold at zero. The robot ends here after the push, or if the sweep doesn't find both. |
+
+![State machine: SWEEP, POSITION and STOPPED, with the steps inside each](docs/visuals/state_machine.png)
 
 - **Ball and hole position:** the camera sends each blob's area and center. A curve fit to our measurements turns the area into a distance, and the robot's position and heading turn that into an (x, y) in the arena.
 - **Push speed:** depends on the ball-to-hole distance, up to 1 m/s at 1.5 m or more.
