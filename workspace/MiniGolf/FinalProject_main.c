@@ -1034,7 +1034,7 @@ __interrupt void SWI_isr(void) {
     
     ball_dist = ballDist(ball_size);
 
-    if ((initTimerCalls > 1000) && (initialTrigger == FALSE)) { //wait 8s to start robot to try and avoid windup 
+    if ((initTimerCalls > 1000) && (initialTrigger == FALSE)) { //wait 4 s after calibration (about 8 s after power-on) to start robot to try and avoid windup 
         curr_state = SWEEP;
         initialTrigger = TRUE; 
     }
@@ -1240,7 +1240,7 @@ void runRobotPosition(void) {
     //do math to calculate the line between hole and ball, calculate position behind the ball
     //sets setup_x, setup_y, setup_h
     holetoball_dist = setupPoint();
-    //push, depending on distance, max speed is 2, make sure not over max speed
+    //push, depending on distance, max speed is 1 m/s (max_speed), make sure not over max speed
     push_speed = fmin(holetoball_dist*(max_speed/max_dist), max_speed);
 
     switch (push_mode){
