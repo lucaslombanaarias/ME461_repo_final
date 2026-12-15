@@ -1,4 +1,4 @@
-import image, csi, ustruct, pyb, time, display, math
+import image, csi, ustruct, pyb, time, display
 
 csi0 = csi.CSI()
 csi0.reset()
@@ -18,10 +18,6 @@ threshold2 = (30, 100, 20, 127, -30, 127) # NK: pink hole v1 (hole, must stay th
 blob_packet = '<fff'
 # Fourth degree polynomial line of best fit
 # ball_fourth = 5.560131182438e-14 * y**4 - 9.855606259044e-10 * y**3 + 6.333867713529e-06 * y**2 - 0.01922600277846 * y + 33.02449706429
-ball_k = 18.21
-ball_c = -0.0744 - 0.0554
-hole_k = 6.363
-hole_c = -0.0777
 
 # Setup RED LED for easier debugging
 red_led = pyb.LED(1)
