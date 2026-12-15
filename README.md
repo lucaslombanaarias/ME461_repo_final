@@ -1,5 +1,5 @@
 # Mini Golf Robot: ME 461 Final Project, Fall 2026
-**Team Lilliputtians:**
+**Team Lilliputtians**
 
 A robot car that finds a golf ball and a hole with a camera, lines up, and pushes the ball in on its own.
 
