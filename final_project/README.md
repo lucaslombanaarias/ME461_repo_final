@@ -66,7 +66,7 @@ The robot code is in `workspace/MiniGolf/FinalProject_main.c`. The states call t
 | `sweepStep()` | Runs the lane sweep, one step per tick |
 | `driveHeading(heading, speed)` | Drives while holding a heading |
 | `turnTo(heading)` | Turns in place to a heading |
-| `goToPoint(x, y, speed, slowdown)` | Drives to a point, steering around the ball when `avoid_on` is 1 |
+| `goToPoint(x, y, speed)` | Drives to a point, steering around the ball when `avoid_on` is 1 |
 | `setupPoint()` | Works out where to stand behind the ball and which way to face |
 | `readCamera()` | Reads the newest ball and hole blobs and decides if each one is seen |
 | `centerBlob(col, seen)` | Turns until the ball or hole is centered in the image |

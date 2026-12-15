@@ -142,8 +142,8 @@ float K_i = 25.0;
 
 float Rwh = (0.119 / 2); // meters
 float Wr = 0.173; // meters
-//LLA: robot pose in the arena. Origin = start corner, +x along the first lane, +y to the robot's left.
-//LLA: Meters and radians, bearing + = counterclockwise
+//robot pose in the arena. Origin = start corner, +x along the first lane, +y to the robot's left.
+//Meters and radians, bearing + = counterclockwise
 float x = 0.0; //current x location of robot center (m)
 float y = 0.0; //current y location of robot center (m)
 float bearing = 0; //heading (rad) = yaw + bearing_offset
@@ -218,16 +218,18 @@ int16_t pastRobotStateForLEDDisplay = 0;
 #define MOTION_BLOCKED 2       //can't finish: wall in the way
 #define ARENA_X      3.175   //arena inside length along the lanes (m), 125 in
 #define ARENA_Y      3.3528  //arena inside width across the lanes (m), 11 ft
+#define IN_TO_M        0.0254 //inches to meters
+#define SENSOR_BAD_MM  1400.0 //distance sensors: value given to a bad reading (mm)
+#define SENSOR_MIN_MM  1.0    //distance sensors: below this there is no reading yet (mm)
+#define CAM_COUNT_MAX  1000   //cap on the camera seen/miss counters
 
-//LLA: tuning values. The GUI can set drive_speed, Kh, turn_max, KPturn, goal_tol and wall_stop_mm while driving.
+//tuning values. The GUI can set drive_speed, Kh, turn_max, KPturn, goal_tol and wall_stop_mm while driving.
 float drive_speed = 0.25;      //cruise speed (m/s)
 float Kh = 0.6;          //heading gain: how hard it steers toward a heading
 float turn_max = 0.25;   //largest turn a motion function can command (m/s)
 float lane_width = 0.20;     //lane spacing (m), was 0.30: the camera view is narrow, so closer lanes miss less
 float wall_stop_mm = 250.0;   //stop this far from the front wall (mm)
 float goal_tol = 0.01;        //goToPoint: arrived within this distance of the goal (m)
-float goal_near = 0.12;       //goToPoint: drives straight in, no steering, within this distance (m)
-float front_sensor_offset = 0.051; //front sensor ahead of robot center (m), 2 in
 float right_sensor_offset = 0.1016; //right sensor right of robot center (m), 4 in
 float right_sensor_angle = 0.7854;  //right sensor points this far right of straight ahead (rad), 45 deg
 float sensor_bias_mm = 25.0;        //both distance sensors read this much too long (mm)
@@ -237,14 +239,7 @@ float bearing_offset = 0.0; //bearing = yaw + bearing_offset; set at the start a
 float setup_x = 0.0;  //setupPoint() writes the spot to stand (m) here
 float setup_y = 0.0;
 float setup_h = 0.0;  //heading to face there (rad)
-float avoid_x = 0.0;
-float avoid_y = 0.0;
-float avoid_clear = 0.0;
-float avoid_side = 0.0;
 int16_t avoid_on = 1;     //1 = goToPoint steers around the ball, 0 = off (the push drives at the ball on purpose)
-float relocated_x = 0.0;     //re-locate: spot 0.35 m from the saved ball to look at it from (m)
-float relocated_y = 0.0;
-int16_t relocated_count = 0; //re-locate: ticks spent trying to find and center on the ball
 int16_t sweep_phase = 0;    //sweep step: 0 lane, 1 wait at wall, 2 turn, 3 shift a lane, 4 turn, 5 done
 int16_t lane = 0;        //sweep lane (even = +x, odd = -x) //This is laneNum
 int16_t maxLane = 8; //G: this limits the num of lanes in case sweep finds nothing
@@ -257,7 +252,6 @@ int16_t ball_located = 0; //0 when not found, 1 when found
 int16_t push_mode = 0;  //current push step
 float holetoball_dist = 0.0; //hole to ball distance (m), set in push step 1
 float push_speed = 0.0;      //push speed (m/s), set in push step 1
-int16_t ball_has_been_hit = 0;
 float push_start_x = 0.0;
 float push_start_y = 0.0;
 float push_dist = 0.5; //how far it pushes
@@ -268,11 +262,11 @@ float ball_y = 0.0;
 float hole_x = 0.0;
 float hole_y = 0.0;
 
-//LLA: camera blobs, filled by readCamera() every tick. The image is 320 x 240; the camera only searches rows 120-239
+//camera blobs, filled by readCamera() every tick. The image is 320 x 240
 float ball_area = 0.0;  //area of the largest ball blob (pixels), 0 = no ball in the newest packet
 float ball_size = 0.0;  //area from the last packet that saw the ball (never goes back to 0), for ballDist
 float ball_col = 0.0;   //column of its center, 0 = left edge, 319 = right edge
-float ball_row = 0.0;   //row of its center, 120-239; bigger row = closer to the robot
+float ball_row = 0.0;   //row of its center, 0 = top, 239 = bottom; bigger row = closer to the robot
 int16_t ball_count = 0; //packets in a row that saw the ball
 int16_t ball_miss = 0;  //packets in a row that did not see it
 int16_t ball_seen = 0;  //1 after cam_frames packets in a row saw the ball, 0 after cam_frames in a row missed it
@@ -289,21 +283,16 @@ int16_t cam_frames = 3;    //packets in a row needed to change ball_seen / hole_
 int16_t cam_lost = 15;     //empty packets in a row before ball_seen / hole_seen go back to 0
 int16_t cam_timeout = 50;  //no packet for this many ticks (50 x 4 ms = 200 ms): seen goes to 0
 
-//LLA: tuning values for centerBlob, ballDist and holeDist
+//tuning values for centerBlob, ballDist and holeDist
 float Kcam = 0.002;          //centerBlob turn gain (m/s per column)
 float cam_center_col = 200.0; //image column that is straight ahead of the robot
 float cam_deadband = 6.0;    //counts as centered within this many columns
-//LLA: distance from blob area, fit to the Dec 8 measurements (ball 7-12 in, hole 8-16 in from the robot front)
-float ball_k = 18.21;        //ball distance = ball_k/sqrt(area) + ball_c (m)
-float ball_c = -0.0744;
-float hole_k = 6.363;        //hole distance = hole_k/cube root(area) + hole_c (m)
-float hole_c = -0.0777;
 float cam_dist_max = 2.0;    //farthest distance ballDist and holeDist return (m)
 float cam_offset = 0.051;    //distance (m) from robot center (wheel midpoint) forward to where the distances were measured. 0.051 m = 2 in = front sensor
 int16_t center_count = 0; //ticks in a row the blob has been centered
 
-//LLA: a state calls ONE of these per SWI tick (4 ms). Each sets Vref/turn for that tick and returns
-//LLA: MOTION_RUNNING until it finishes, then MOTION_DONE (or MOTION_BLOCKED). None of them wait inside
+//a state calls ONE of these per SWI tick (4 ms). Each sets Vref/turn for that tick and returns
+//MOTION_RUNNING until it finishes, then MOTION_DONE (or MOTION_BLOCKED). None of them wait inside
 int16_t settle_count = 0;    //ticks inside the turn tolerance
 int16_t wall_wait = 0;      //ticks waited at a wall
 float uturn_x = 0.0;      //sweep: where the lane shift started
@@ -323,13 +312,12 @@ float rw_gate = 0.15;     //skip right sensor readings further than this from wh
 //each function is described above its body at the end of the file
 float clampf(float v, float lo, float hi);
 float wrapAngle(float a);
-void fixFromWall(float a, float d);
 float distToWallAhead(float a);
 void readCamera(void);
 void stopRobot(void);
 void driveHeading(float heading, float speed);
 int16_t turnTo(float heading);
-int16_t goToPoint(float xg, float yg, float speed, bool slowdown);
+int16_t goToPoint(float xg, float yg, float speed);
 float setupPoint();
 int16_t sweepStep(void);
 void sweepReset(void);
@@ -345,14 +333,12 @@ void locateHole(void);
 typedef enum {
 	 SWEEP = 1,
 	 POSITION = 2,  
-     HOME = 25, 
      STOPPED = 3,
 } RobotState;
 
 RobotState curr_state = STOPPED; //SWEEP; // GC: Start at initial state 
 
 void runRobotSweep(void);
-void runRobotHome(void);
 void runRobotPosition(void);
 
 // adca1 pie interrupt
@@ -1004,7 +990,7 @@ __interrupt void SWI_isr(void) {
     asm("       NOP"); // Wait one cycle
     EINT;              // Clear INTM to enable interrupts
 
-    //LLA: order every tick: wheel speeds, sensors, pose, camera, states, wheel PI
+    //order every tick: wheel speeds, sensors, pose, camera, states, wheel PI
     //wheel speeds (m/s) from the averaged encoder angles
     VLeftK = (LeftWheel - LeftWheel_1) / 0.004;
     VRightK = (RightWheel - RightWheel_1) / 0.004;
@@ -1012,26 +998,26 @@ __interrupt void SWI_isr(void) {
     VRightK = VRightK * Rwh; // meters per second
 
     //distance sensors (mm). Bad reading = max distance
-    //LLA: both read sensor_bias_mm too long, so take it off. The right sensor points right_sensor_angle = 45 degrees
-    //LLA: off straight ahead, so the wall's sideways distance is the reading x sin(angle)
+    //both read sensor_bias_mm too long, so take it off. The right sensor points right_sensor_angle = 45 degrees
+    //off straight ahead, so the wall's sideways distance is the reading x sin(angle)
     if (measure_status_1 == 0) {
         distright = (dis_1 - sensor_bias_mm)*sin(right_sensor_angle); //sideways distance from the right sensor to the wall
     } else {
-        distright = 1400;
+        distright = SENSOR_BAD_MM;
     }
     if (measure_status_3 == 0) {
         distfront = dis_3 - sensor_bias_mm;
     } else {
-        distfront = 1400;
+        distfront = SENSOR_BAD_MM;
     }
 
-    //LLA: first tick: start pose, robot center at (x_start, y_start) facing +x
+    //first tick: start pose, robot center at (x_start, y_start) facing +x
     if (numSWIcalls == 0) {
         x = x_start;
         y = y_start;
         bearing_offset = -yaw; //so bearing = 0 at the start pose
     }
-    //LLA: start with the Vref/turn Python sent (0 if nothing). The states below can overwrite them
+    //start with the Vref/turn Python sent (0 if nothing). The states below can overwrite them
     Vref = fromPYvalues[0];
     turn = fromPYvalues[1];
 
@@ -1042,7 +1028,7 @@ __interrupt void SWI_isr(void) {
     x = x + (xdot + xdot_1) * 0.002;
     y = y + (ydot + ydot_1) * 0.002;
 
-    //LLA: read the camera first, so the states below can use ball_seen and hole_seen
+    //read the camera first, so the states below can use ball_seen and hole_seen
     readCamera();
     initTimerCalls++;
     
@@ -1058,9 +1044,6 @@ __interrupt void SWI_isr(void) {
         case SWEEP:
             runRobotSweep();
             break;
-        //case HOME:
-            //runRobotHome();
-           // break;
         case POSITION:
             runRobotPosition();
             break;
@@ -1090,7 +1073,7 @@ __interrupt void SWI_isr(void) {
     setF28027EPWM1A(uRight); // for 28027 PWM output Ask TA why you would use this
     setF28027EPWM1B(uLeft);
 
-    //LLA: new packet from Python. Slots 3-8 are tuning values from the GUI; 0 or less keeps the current value
+    //new packet from Python. Slots 3-8 are tuning values from the GUI; 0 or less keeps the current value
     if (NewPYData == 1) {
         NewPYData = 0;
         printPY1 = fromPYvalues[0];
@@ -1160,8 +1143,6 @@ __interrupt void SWI_isr(void) {
 //G: using ball_seen & hole_seen, which are updated via readCamera before Sweep State
 void runRobotSweep(void) {
     int16_t temp; //what sweepStep / centerBlob returned this tick
-    float dist; //robot to saved ball distance, for the re-locate
-    float offset; //re-locate: how far right/left of the saved ball to look (rad)
     //G: If robot sweeps whole pen but finds nothing
     if (lane >= maxLane) {
         sweep_mode = 5;
@@ -1176,6 +1157,7 @@ void runRobotSweep(void) {
         hole_located = 0;
         sweep_mode = 1;
         break;
+    //drive the lanes; stop when the ball or hole is first seen
     case 1:
         //ball seen but not located
         if (ball_seen == 1 && ball_located == 0) {
@@ -1192,14 +1174,11 @@ void runRobotSweep(void) {
         }
 
         temp = sweepStep(); //actually runs sweeping
-        //temp = MOTION_DONE;
         if (temp == MOTION_DONE) {
             sweep_mode = 4;
-        } else if (temp == MOTION_BLOCKED) {
-            stopRobot();
-            curr_state = STOPPED;
         }
         break;
+    //turn until the ball is centered in the image, then save its position
     case 2: //ball seen but not located
         temp = centerBlob(ball_col, ball_seen);
         if (temp == MOTION_DONE) {
@@ -1208,24 +1187,18 @@ void runRobotSweep(void) {
             if (hole_located == 1) {
                 sweep_mode = 4; //activate go to point ahead of ball
             } else {
-                if (fabs(ball_y - lane_y) < 0.2) sweep_mode = 6; //ball in this lane: go around it
+                if (fabs(ball_y - lane_y) < lane_width) sweep_mode = 6; //ball in this lane: go around it
                 else sweep_mode = 1; //not in the way: keep sweeping
             }
         }
         break; 
+    //turn until the hole is centered in the image, then save its position
     case 3: //same as 2 but for hole now
         temp = centerBlob(hole_col, hole_seen);
         if (temp == MOTION_DONE) {
             locateHole();
             hole_located = 1;
             if (ball_located == 1) {
-                // //ball was found a while ago: odometry drifted since, so look at it again before the push
-                // dist = sqrt((x - ball_x)*(x - ball_x) + (y - ball_y)*(y - ball_y));
-                // if (dist < 0.01) dist = 0.01;
-                // relocated_x = ball_x + 0.35*(x - ball_x)/dist; //0.35 m from the ball, on the robot's side (camera about 12 in away: the range the ball was measured at)
-                // relocated_y = ball_y + 0.35*(y - ball_y)/dist;
-                // relocated_count = 0;
-                // sweep_mode = 7; //re-locate the ball, then push
                 sweep_mode = 4;
             } else {
                 sweep_mode = 1; //keep sweeping
@@ -1234,12 +1207,8 @@ void runRobotSweep(void) {
         break;
     case 4: //both are found!! 
         stopRobot();
-        sweep_mode = 0; //not sure if we need this?
         if (ball_located == 1 && hole_located == 1) { //last check 
-            //goToPoint(0, 0, 0.25, true); // G: go home first
-            //goToPoint(float xg, float yg, float speed, bool slowdown)
             curr_state = POSITION; //go push 
-            if (ball_has_been_hit == 1) break;
             push_mode = 1; //first step of run robot position
         } 
         else {
@@ -1251,61 +1220,18 @@ void runRobotSweep(void) {
         break;
     case 6: //go to point ahead of ball to object avoid
         ;
-        //float position_offset_y = 0.0;
         float position_offset_x = 0.0;
         if ((lane % 2) == 0) position_offset_x = .4 + ball_x; //even lanes face +x. 0.4: outside the 0.3 avoid circle
         else position_offset_x = -.4 + ball_x;                //odd lanes face -x
         avoid_on = 1;
-        temp = goToPoint(position_offset_x, ball_y, .25, true);
+        temp = goToPoint(position_offset_x, ball_y, drive_speed);
         if (temp != MOTION_RUNNING) {
             sweep_mode = 1; //past the ball: keep sweeping
             avoid_on = 0;
         } 
         break;
-
-    // case 7: //re-locate: drive to 0.35 m from the saved ball, then find it, center on it, measure it again
-    //     avoid_on = 1;
-    //     temp = goToPoint(relocated_x, relocated_y, 0.25, true);
-    //     if (temp == MOTION_RUNNING) break; //still driving there
-    //     if (temp == MOTION_BLOCKED) { //something right in front (usually the ball): back up until it's clear
-    //         Vref = -0.1;
-    //         break;
-    //     }
-    //     relocated_count++;
-    //     if (ball_seen == 0) { //not in view: look at the saved spot, then to the right, then to the left
-    //         offset = 0.0;
-    //         if (relocated_count > 250) offset = -0.6; //after 1 s: look about 35 deg right
-    //         if (relocated_count > 750) offset = 0.6;  //after 3 s: look about 35 deg left
-    //         turnTo(atan2(ball_y - y, ball_x - x) + offset);
-    //     } else if (centerBlob(ball_col, ball_seen) == MOTION_DONE) {
-    //         locateBall(); //fresh ball_x, ball_y
-    //         sweep_mode = 4; //go push
-    //     }
-    //     if (relocated_count >= 1250) sweep_mode = 4; //5 s and still no ball: push with the old spot
-    //     break;
     }
 }
-
-// float home_x = 0.5; //home spot (m), float so 0.5 doesn't round to 0
-// float home_y = 0.5;
-
-// //Inputs: none 
-// void runRobotHome(void) {
-//     goToPoint(home_x, home_y, 0.25, true);
-
-//     //TODO: add some logic here to make it go to the nearest wall, then wall follow until origin point
-//     if ((fabs(x - home_x) < 0.1) && (fabs(y - home_y) < 0.1)) {  // may need to add some acceptable tolerance here idk
-//         curr_state = POSITION;
-//         push_mode = 1;
-//     }
-//     //curr_state = POSITION;
-//     //push_mode = 1
-// }
-
-
-float beyondball_x = 0.1; //G: m , try to push beyond the ball 2" 
-float beyondball_y = 0.1; //NK: changing to 4"
-
 
 //S: posiiton to hit ball ------------------------------
 void runRobotPosition(void) {
@@ -1320,16 +1246,14 @@ void runRobotPosition(void) {
     switch (push_mode){
         case 1: //go to position
             //go to that position, slow down once getting there
-            if (ball_has_been_hit == 1) break;
             avoid_on = 1;
-            temp = goToPoint(setup_x, setup_y, 0.25, true);
+            temp = goToPoint(setup_x, setup_y, drive_speed);
 
             if (temp == MOTION_DONE) {
                 push_mode = 2; //now turn to correct heading
             } 
             break;
         case 2: //turn to correct heading
-            if (ball_has_been_hit == 1) break;
             if (turnTo(setup_h) == MOTION_DONE) {
                 push_start_x = x;
                 push_start_y = y;
@@ -1337,15 +1261,12 @@ void runRobotPosition(void) {
             }
             break;
         case 3: //push ball straight along setup_h for push_dist
-            if (ball_has_been_hit == 1) break;
-
             avoid_on = 0;
             driveHeading(setup_h, push_speed);
 
             float pdx = x - push_start_x;
             float pdy = y - push_start_y;
             if (pdx*pdx + pdy*pdy >= push_dist*push_dist) {
-                ball_has_been_hit = 1;
                 push_mode = 1;
                 stopRobot();
                 curr_state = STOPPED;
@@ -1372,28 +1293,6 @@ float wrapAngle(float a) {
     return a;
 }
 
-//LLA: fix x or y from a wall. The walls are at known spots, so a wall d m away in direction a gives x or y.
-//LLA: Skipped if the result is more than 0.5 m from the current x or y (the sensor saw the ball or misread)
-//Inputs: a = direction the sensor faces (rad), d = wall to robot center (m)
-//Outputs: x or y
-void fixFromWall(float a, float d) {
-    float meas;       //x or y worked out from the wall
-    int16_t is_x = 1; //1 = this wall fixes x, 0 = it fixes y
-    if (cos(a) > 0.7) { //facing +x: far x wall
-        meas = ARENA_X - d;
-    } else if (cos(a) < -0.7) { //facing -x: x = 0 wall
-        meas = d;
-    } else if (sin(a) > 0.7) { //facing +y: far y wall
-        meas = ARENA_Y - d;
-        is_x = 0;
-    } else { //facing -y: y = 0 wall
-        meas = d;
-        is_x = 0;
-    }
-    if (is_x == 1 && fabs(meas - x) < 0.5) x = meas;
-    if (is_x == 0 && fabs(meas - y) < 0.5) y = meas;
-}
-
 //stop the robot for this tick (motion functions call it when they finish or get blocked)
 //Inputs: none
 //Outputs: Vref = turn = 0
@@ -1402,8 +1301,8 @@ void stopRobot(void) {
     turn = 0.0;
 }
 
-//LLA: save the newest ball and hole blobs from the camera and decide if each one is seen.
-//LLA: Seen needs cam_frames packets in a row; no packet for cam_timeout ticks = not seen
+//save the newest ball and hole blobs from the camera and decide if each one is seen.
+//Seen needs cam_frames packets in a row; no packet for cam_timeout ticks = not seen
 //Inputs: none (uses NewCAMDataThreshold1/2, fromCAMvaluesThreshold1/2)
 //Outputs: ball_area, ball_col, ball_row, ball_seen and the same for hole; clears NewCAMDataThreshold1/2
 void readCamera(void) {
@@ -1416,13 +1315,12 @@ void readCamera(void) {
             ball_size = ball_area;
             ball_col = fromCAMvaluesThreshold1[1];
             ball_row = fromCAMvaluesThreshold1[2];
-            if (ball_count < 1000) ball_count++; //capped so it can't overflow
+            if (ball_count < CAM_COUNT_MAX) ball_count++; //capped so it can't overflow
             ball_miss = 0;
             if (ball_count >= cam_frames) ball_seen = 1;
         } else { //not in this packet
             ball_count = 0;
-            if (ball_miss < 1000) ball_miss++;
-            //if (ball_miss >= cam_frames) ball_seen = 0;
+            if (ball_miss < CAM_COUNT_MAX) ball_miss++;
             if (ball_miss >= cam_lost) ball_seen = 0; //missed cam_lost packets in a row: lost it
         }
     } else if (ball_age < cam_timeout) { //no packet this tick, count how long
@@ -1442,13 +1340,12 @@ void readCamera(void) {
             hole_size = hole_area;
             hole_col = fromCAMvaluesThreshold2[1];
             hole_row = fromCAMvaluesThreshold2[2];
-            if (hole_count < 1000) hole_count++;
+            if (hole_count < CAM_COUNT_MAX) hole_count++;
             hole_miss = 0;
             if (hole_count >= cam_frames) hole_seen = 1;
         } else {
             hole_count = 0;
-            if (hole_miss < 1000) hole_miss++;
-            //if (hole_miss >= cam_frames) hole_seen = 0; this is resetting it
+            if (hole_miss < CAM_COUNT_MAX) hole_miss++;
             if (hole_miss >= cam_lost) hole_seen = 0;
         }
     } else if (hole_age < cam_timeout) {
@@ -1478,10 +1375,10 @@ void driveHeading(float heading, float speed) {
 
 //pivot in place to a heading
 //Inputs: heading (rad)
-//Outputs: Vref, turn; returns RUNNING, DONE after 100 ms within 3 deg
+//Outputs: Vref, turn; returns RUNNING, DONE after 100 ms within 0.015 rad (about 1 deg)
 int16_t turnTo(float heading) {
     driveHeading(heading, 0.0);
-    if (fabs(wrapAngle(heading - bearing)) < 0.015) settle_count++; //within 0.05 rad (~3 deg)
+    if (fabs(wrapAngle(heading - bearing)) < 0.015) settle_count++; //within 0.015 rad (about 1 deg)
     else settle_count = 0;
     if (settle_count >= 25) { //25 ticks x 4 ms = 100 ms
         settle_count = 0;
@@ -1501,43 +1398,29 @@ float distToWallAhead(float a) {
     return y;                             //facing -y: y = 0 wall
 }
 
-//LLA: drive to the point (xg, yg), slowing down near it. Within goal_near it stops steering and drives straight in
-//LLA: (backward if it went past), so it can't circle the goal (from Dan's xy_control). Does not avoid the ball
+//drive to the point (xg, yg). Steers around the ball when avoid_on is 1
 //Inputs: xg, yg = goal (m), speed = top speed (m/s)
 //Outputs: Vref, turn; returns RUNNING, DONE within goal_tol of the goal, BLOCKED if the front wall is within 100 mm
-int16_t goToPoint(float xg, float yg, float speed, bool slowdown) {
+int16_t goToPoint(float xg, float yg, float speed) {
     float dx = xg - x;
     float dy = yg - y;
     float d = sqrt(dx*dx + dy*dy);              //distance to the goal (m)
     float db = sqrt((ball_x - x)*(ball_x - x) + (ball_y - y)*(ball_y - y)); //distance from the robot to the ball (m)
-    float v = speed;
+    float v = clampf(0.8*d + 0.05, 0.0, speed); //slow down near the goal
     float h = atan2(dy, dx); //default heading based on given x, y
 
-    if (slowdown) { //only slow down near point if specified 
-        v = clampf(0.8*d + 0.05, 0.0, speed); //slow down near the goal
-    }
     if (d < goal_tol) { //got to the point
         stopRobot();
         return MOTION_DONE;
     }
-    if (distfront > 1.0 && distfront < 100.0) { //blocked by wall
+    if (distfront > SENSOR_MIN_MM && distfront < 100.0) { //blocked by wall
         stopRobot();
         return MOTION_BLOCKED;
     }
     if (avoid_on == 1 && db < 0.3) { //near the ball: steer around it. 0.3: the robot front is about 0.15 m ahead of its center
-        //normalize vector to control distance, rotate vector to get perpendicular, calculate avoidance point
-        // avoid_x = setup_x + (-dy/d)*0.3048;
-        // avoid_y = setup_y + (dx/d)*0.3048;
-        //avoid_on = 0;
-        driveHeading(atan2(dy, dx) + PI/2.0, v);
-        //h = atan2(dy, dx) + PI/2.0; //overwrite heading for avoiding the ball 
+        driveHeading(atan2(dy, dx) + HALFPI, v);
         return MOTION_RUNNING;
     } 
-    if (d < goal_near) { //close: no steering, straight in
-        turn = 0.0;
-        if (fabs(wrapAngle(atan2(dy, dx) - bearing)) > HALFPI) Vref = -v; //went past the goal: back up
-        else Vref = v;
-    }
     driveHeading(h, v);
     return MOTION_RUNNING;
 }
@@ -1560,20 +1443,18 @@ float setupPoint() {
 }
 
 //right-wall re-zero: while driving straight along a wall on the robot's right, use the right sensor to
-//fix odometry drift. Two fixes:
-//1. position: the wall is at a known spot, so (wall distance) tells us x or y exactly, every tick.
-//2. heading: if the wall distance grows or shrinks as we drive, we're not parallel to it. Every 'win' m,
-//   compare that real angle to the angle odometry thinks it is, and correct bearing by the difference.
+//fix heading drift. If the wall distance grows or shrinks as we drive, we're not parallel to it. Every 'win' m,
+//compare that real angle to the angle odometry thinks it is, and correct bearing by the difference.
 //Inputs: heading = direction being driven (rad), win = distance driven between heading fixes (m)
-//Outputs: x or y, bearing_offset
+//Outputs: bearing_offset
 void rezeroRightWall(float heading, float win) {
     float r = heading - HALFPI;                //direction of the wall on the right (90 deg right of heading)
     float s = x*cos(heading) + y*sin(heading); //how far along the lane we are (m)
-    float d, corr;
+    float corr;
     float wall_expect = distToWallAhead(r) - right_sensor_offset; //where the side wall should be, from odometry (m)
     //skip (and restart) if: no wall in range (0-500 mm), robot is turning (> ~6 deg off heading),
     //or the reading jumped > 50 mm (ball, gap, corner)
-    if (distright < 1.0 || distright > 500.0 || fabs(wrapAngle(heading - bearing)) > 0.1
+    if (distright < SENSOR_MIN_MM || distright > 500.0 || fabs(wrapAngle(heading - bearing)) > 0.1
         || (rw_on && fabs(distright - rw_d) > 50.0)) {
         rw_on = 0;
         return;
@@ -1598,10 +1479,7 @@ void rezeroRightWall(float heading, float win) {
     rw_err_sum += wrapAngle(bearing - heading)*fabs(s - rw_s_prev); //bearing error x distance driven
     rw_dist_sum += fabs(s - rw_s_prev);
     rw_s_prev = s;
-    //fix 1, position
-    d = rw_d*0.001 + right_sensor_offset; //mm -> m, wall to robot center
-    // fixFromWall(r, d); commenting out for now NAK
-    //fix 2, heading: once we've driven 'win' m
+    //heading fix: once we've driven 'win' m
     if (fabs(s - rw_s_start) >= win && rw_dist_sum > 0.8*win) {
         //real angle to the wall = atan(change in wall distance / distance driven), minus
         //odometry's average angle over the same stretch = how wrong bearing is
@@ -1614,10 +1492,10 @@ void rezeroRightWall(float heading, float win) {
     }
 }
 
-//LLA: lawnmower sweep of the arena, one step per tick. Lanes go back and forth along x, each one lane_width
-//LLA: further +y. The steps (sweep_phase): 0 drive the lane to the wall, 1 wait and fix position from that wall,
-//LLA: 2 turn toward the next lane, 3 shift over one lane, 4 turn to face down the new lane, 5 done.
-//LLA: Stop calling it to look at the ball, call it again to resume; sweepReset() starts over
+//lawnmower sweep of the arena, one step per tick. Lanes go back and forth along x, each one lane_width
+//further +y. The steps (sweep_phase): 0 drive the lane to the wall, 1 wait at the wall,
+//2 turn toward the next lane, 3 shift over one lane, 4 turn to face down the new lane, 5 done.
+//Stop calling it to look at the ball, call it again to resume; sweepReset() starts over
 //Inputs: none (uses drive_speed, lane_width, wall_stop_mm, distfront)
 //Outputs: Vref, turn, lane; returns RUNNING, DONE when no room is left for another lane
 int16_t sweepStep(void) {
@@ -1630,10 +1508,10 @@ int16_t sweepStep(void) {
     else h = PI;                  //odd lanes face -x
     switch (sweep_phase) {
     case 0: //drive the lane until the front wall is wall_stop_mm away
-        rezeroRightWall(h, 0.25); //fix position from the side wall if there is one
+        rezeroRightWall(h, 0.25); //fix heading from the side wall if there is one
         hc = h - clampf(Kct*(y - lane_y)*cos(h), -0.3, 0.3);
         v = drive_speed;
-        if (distfront > 1.0 && distfront < 1400.0) { //valid reading (0 = no CAN read yet, 1400 = error)
+        if (distfront > SENSOR_MIN_MM && distfront < SENSOR_BAD_MM) { //valid reading (0 = no CAN read yet, 1400 = error)
             if (distfront < wall_stop_mm) { //at the wall
                 stopRobot();
                 wall_wait = 0;
@@ -1644,11 +1522,10 @@ int16_t sweepStep(void) {
         }
         driveHeading(hc, v);
         break;
-    case 1: //stopped at the wall: after 100 ms fix x from the front sensor
+    case 1: //stopped at the wall: wait 100 ms
         stopRobot();
         wall_wait++;
         if (wall_wait >= 25) {
-            //if (distfront >= 1.0 && distfront < 1400.0) fixFromWall(h, distfront*0.001 + front_sensor_offset);
             rw_on = 0;
             sweep_phase = 2;
         }
@@ -1668,7 +1545,7 @@ int16_t sweepStep(void) {
         dx = x - uturn_x;
         dy = y - uturn_y;
         //stop after uturn_len, or early if the front wall gets closer than wall_stop_mm
-        if (dx*dx + dy*dy >= uturn_len*uturn_len || (distfront > 1.0 && distfront < wall_stop_mm)) {
+        if (dx*dx + dy*dy >= uturn_len*uturn_len || (distfront > SENSOR_MIN_MM && distfront < wall_stop_mm)) {
             stopRobot();
             sweep_phase = 4;
         } else {
@@ -1701,8 +1578,8 @@ void sweepReset(void) {
     lane_y = y; //lane 0 holds the start y (keeps it off the first wall)
 }
 
-//LLA: camera turn + locate. While ball_seen is 1, call centerBlob(ball_col, ball_seen) every tick. When it
-//LLA: returns MOTION_DONE, call locateBall(). Same for the hole with hole_col, hole_seen, locateHole()
+//camera turn + locate. While ball_seen is 1, call centerBlob(ball_col, ball_seen) every tick. When it
+//returns MOTION_DONE, call locateBall(). Same for the hole with hole_col, hole_seen, locateHole()
 
 //turn in place until the blob is in the center column (Lab 7 Ex 5).
 //Blob not seen: stops and returns RUNNING, so only call it while seen is 1.
@@ -1716,7 +1593,6 @@ int16_t centerBlob(float col, int16_t seen) {
         return MOTION_RUNNING;
     }
     //+ turn = turn left, so a blob on the left (+e) turns left.
-    //Not checked on the robot yet: if it turns away from the ball, make Kcam negative
     if (fabs(e) > cam_deadband) { //off center: turn toward it
         turn = clampf(Kcam*e, -turn_max, turn_max);
         center_count = 0;
@@ -1730,25 +1606,22 @@ int16_t centerBlob(float col, int16_t seen) {
     return MOTION_RUNNING;
 }
 
-//LLA: ball area -> distance from the robot front to the ball. Bigger area = closer
+//ball area -> distance from the robot front to the ball. Bigger area = closer
 //Inputs: area = ball_size (bounding box, pixels)
 //Outputs: returns distance (m), never more than cam_dist_max
 float ballDist(float area) {
-    if (area <= 0.0) return cam_dist_max; //no ball yet, can't divide by 0
-    // return clampf(ball_k/sqrt(area) + ball_c, 0.0, cam_dist_max);
+    if (area <= 0.0) return cam_dist_max; //no ball yet
     //NAK: updating with eqs that are working better
-    return clampf((5.560131182438e-14 * pow(area,4) - 9.855606259044e-10 * pow(area,3) + 6.333867713529e-06 * pow(area,2) - 0.01922600277846 * area + 33.02449706429 + .4)*0.0254, 0.0, cam_dist_max);
+    return clampf((5.560131182438e-14 * pow(area,4) - 9.855606259044e-10 * pow(area,3) + 6.333867713529e-06 * pow(area,2) - 0.01922600277846 * area + 33.02449706429 + .4)*IN_TO_M, 0.0, cam_dist_max);
 }
 
-//LLA: hole area -> distance from the robot front to the hole. Cube root because the hole is flat on the
-//LLA: floor: farther away it looks smaller and also flatter
+//hole area -> distance from the robot front to the hole. Bigger area = closer
 //Inputs: area = hole_size (bounding box, pixels)
 //Outputs: returns distance (m), never more than cam_dist_max
 float holeDist(float area) {
     if (area <= 0.0) return cam_dist_max;
-    //return clampf(hole_k/pow(area, 1.0/3.0) + hole_c, 0.0, cam_dist_max);
     //NAK: updating with eqs that are working better
-    return clampf((7.778203837396425e-16 *pow(area,4) + -3.4182843425438096e-11 *pow(area,3) + 5.248339316999708e-07 *pow(area,2) + -0.004011710176759947 *area + 22.289934890266228)*0.0254, 0.0, cam_dist_max);
+    return clampf((7.778203837396425e-16 *pow(area,4) + -3.4182843425438096e-11 *pow(area,3) + 5.248339316999708e-07 *pow(area,2) + -0.004011710176759947 *area + 22.289934890266228)*IN_TO_M, 0.0, cam_dist_max);
 }
 
 //ball position in the arena. Call once, right when centerBlob(ball_col, ball_seen) returns DONE:
