@@ -11,6 +11,95 @@ Dated record of work, for the TAs and Dan. Newest at the top. Copy the template 
 **Next:** 
 -->
 
+## 2026-12-13 — Full runs working: straight push, wall position fixes off, camera range test
+**Who:** Simi, Grace, Lucas, Nick
+**Where / staffed?:** ECEB / seen by Dan and Neel
+**Done:**
+- Driving around the ball finished: `goToPoint()` steers around it only when `avoid_on` is 1, inside a 0.3 m circle (at 0.2 m the front of the robot still reached the ball). In the sweep, the robot goes around only if the ball is in its lane, and goes back to sweeping once it is 0.4 m past it. Avoidance is off during the push.
+- Measured what the camera can see with the ball at known spots (table below). `cam_center_col` changed from 160 to 200 because a ball straight ahead shows up near column 200.
+- Tried looking for the ball again right before the push, since the saved position was off by about 0.3 to 0.5 m. In the two runs we filmed, the robot timed out without seeing it, so this was taken out. The sweep now goes straight to the push once both are found.
+- Turned off the x/y corrections from the walls (`fixFromWall()`), which we suspected were shifting the robot's position after the ball was saved. The heading correction from the right wall is still on.
+- `ball_seen` and `hole_seen` go back to 0 after 15 empty camera packets in a row (`cam_lost`), instead of never.
+- The robot now waits 4 s after the gyro calibration before it starts sweeping.
+- Push: tried driving to the ball, then to a point past it, but the robot swerved right and shook at the end. It now turns to face the hole and drives straight on that heading for 0.5 m, which ends 0.1 m past the ball, then stops for good (`ball_has_been_hit`).
+- More exact lineup: `goal_tol` from 0.05 to 0.01 m and the `turnTo()` tolerance from 0.05 to 0.015 rad.
+- Top push speed lowered from 2 to 1 m/s. Tried a 0.5 m/s sweep and went back to 0.25 m/s.
+- GUI start script: clearer messages when the robot's Wi-Fi program is already running, and the window closes with the GUI.
+
+**Test results / evidence:** Commits f4d2380 to 295ab2e. Phone videos of the runs (IMG_7147, IMG_7149, IMG_1197).
+- Last version (295ab2e): finds the ball and hole, lines up and pushes with a good heading, no swerving or shaking. Not perfectly accurate, but good enough.
+- Before that, the robot drifted about 5° right during the push (IMG_1197).
+- Camera range test:
+
+| Ball position from the robot front | Seen | Area (pixels) | Column |
+|---|---|---|---|
+| 0.4 m ahead | 100% | 1034 | 194 |
+| 0.3 m ahead | 100% | 2186 | 204 |
+| 0.3 m ahead, no glare | 100% | 2325 | 230 |
+| 0.2 m ahead | 100% | 4484 | 199 |
+| 0.1 m ahead | 0% | - | - |
+| 0.2 m ahead, 0.1 m left | 100% | 2568 | 17 |
+| 0.2 m ahead, 0.1 m right | 0% | - | - |
+
+**Next:** final demo, Dec 14.
+
+## 2026-12-12 — Driving around the ball, sweep straight to the push
+**Who:** Simi, Grace, Lucas, Nick
+**Where / staffed?:** ECEB / seen by Dan and Neel
+**Done:**
+- First version of driving around the ball did not work and was undone, then rebuilt: near the ball, `goToPoint()` drives 90° left of the goal direction until it is clear. Added a sweep step that goes to a point past the ball and then continues the sweep.
+- Found why going home drove into the wall: the home position 0.5 m was stored as an integer, so it became 0 (the corner). Fixed it, then skipped the HOME state so the robot goes from the sweep straight to the push.
+- Sweep lanes are 0.20 m apart instead of 0.30 m, because the camera view is narrow.
+- The spot behind the ball moved back from 9 in to 12 in, then to 0.4 m, so it stays clear of the area the robot steers around.
+
+**Test results / evidence:** Commits 7d07c09 to 6209fec. Driving around the ball partly worked by the end of the night (fbece88, 6209fec).
+**Next:** make driving around the ball reliable; get the push to line up with the ball.
+
+## 2026-12-11 — Distance curves on the robot, push steps, HOME state, one-click GUI start
+**Who:** Simi, Grace, Lucas, Nick
+**Where / staffed?:** ECEB / seen by Dan and Neel
+**Done:**
+- New fourth-degree curves for ball and hole distance from blob area, in the camera script and in `ballDist()` / `holeDist()`. Fixed an inches-to-meters mistake in the C version. Added the script that finds the curves (`openmv/line_of_best_fit_code.py`).
+- The push now runs as three steps that each wait for the last one to finish: go to the spot behind the ball, turn toward the hole, push. Before, all three were called in the same tick.
+- Fixed `ball_seen` and `hole_seen` always being set back to 0.
+- Added a HOME state that drives the robot home between the sweep and the push.
+- Added `start_robot.bat` and `robot_connect.py`: one double-click checks that the robot is on, starts its Wi-Fi program and opens the GUI, without PuTTY.
+
+**Test results / evidence:** Commits 55d2faa to 883f7a1. The robot went home after the sweep, but drove into the wall when switching to the push.
+**Next:** fix the drive into the wall; add driving around the ball; check the spot behind the ball.
+
+## 2026-12-10 — Ball distance tuning
+**Who:** Simi, Nick
+**Where / staffed?:** not recorded (entry written by Lucas from the git history; Simi and Nick to check)
+**Done:**
+- Simi: tuned the ball distance in the camera script, and gave `goToPoint()` a `slowdown` option so the push doesn't slow down before it reaches the ball.
+- Nick: replaced the ball distance equation in the camera script with a line of best fit, and raised its blob area threshold from 200 to 2000.
+
+**Test results / evidence:** Commits e9f6d43 (Simi), cf0ca47 (Nick). Distances were consistently off by about half an inch.
+**Next:** take better distance measurements and redo the fit.
+
+## 2026-12-09 — Code cleanup, push speed from distance
+**Who:** Simi, Lucas
+**Where / staffed?:** not recorded (Simi's part written by Lucas from the git history; Simi to check)
+**Done:**
+- Simi: cleaned up `FinalProject_main.c`. States are now SWEEP 1, POSITION 2 and STOPPED 3, and the check that both the ball and hole were found moved from `FOUND_CHECK` into the last sweep step.
+- Simi: push speed now depends on the ball-to-hole distance, up to 2 m/s.
+- Lucas: put back the ball and hole distance from blob area (`ballDist()`, `holeDist()`) and merged it with Simi's cleanup.
+
+**Test results / evidence:** Commits c2c715b, 9ce61a1 (Simi), 1a7fa52, b54e66b (Lucas). No robot tests recorded.
+**Next:** tune the ball distance.
+
+## 2026-12-08 (afternoon) — Camera sees the ball and hole, distance from blob area
+**Who:** Grace, Nick, Lucas
+**Where / staffed?:** not recorded / Dan helped with the serial problem (Grace's and Nick's parts written by Lucas from the git history; Grace and Nick to check)
+**Done:**
+- Grace: got the camera to see the ball and hole and plot both on the GUI map, after Dan fixed a serial problem. Worked out how to reset the ESP32.
+- Nick: raised the blob area threshold to 2000 in `threshold_test.py`.
+- Lucas: wrote `ballDist()` and `holeDist()`, which turn blob area into distance and replace the row-based `rowToDist()`. Fit to measurements with the ball 7 to 12 in and the hole 8 to 16 in from the robot front. Undone the same evening, put back Dec 9.
+
+**Test results / evidence:** Commits 2895d85 (Grace), 682ed80 (Nick), bdb66b0, d871d54 (Lucas). The ball and hole show up on the map, but the color thresholds and distances still need work.
+**Next:** fix the thresholds and distances, then test the steps after the sweep.
+
 ## 2026-12-08 — Found check between the sweep and the push, why the sweep misses the ball
 **Who:** Lucas
 **Where / staffed?:** home / outside staffed hours
