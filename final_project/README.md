@@ -102,9 +102,9 @@ Values marked GUI can be changed while the robot is running.
 | Area | Owner |
 |------|-------|
 | Camera color thresholds, ball and hole distance curves | Nick |
-| State machine, sweep logic, receiving camera data | Grace |
-| Motion functions, driving around the ball, locating the ball and hole, Python GUI | Lucas |
-| Setup point, push | Simi |
+| State machine, sweep logic | Grace |
+| Motion functions, driving around the ball, setup point, reading the camera, locating the ball and hole, Python GUI | Lucas |
+| Push | Simi |
 
 Dated work records are in [`progress_log.md`](progress_log.md).
 
