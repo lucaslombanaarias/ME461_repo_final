@@ -13,7 +13,7 @@ Grace Carsello · Lucas Lombana Arias · Nick Karamanian · Simi Kama
 
 <img src="final_project/docs/visuals/simulated_run.gif" alt="Simulated run: the robot sweeps, goes around the ball, finds the hole and pushes the ball in" width="350">
 
-*Simulated run at 8× speed.*
+*Simulated run at 8× speed, made with Claude.*
 
 **[Full project README](final_project/README.md)**: how it works, how to run it, and results.
 
