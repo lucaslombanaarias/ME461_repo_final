@@ -103,7 +103,7 @@ Values marked GUI can be changed while the robot is running.
 |------|-------|
 | Camera color thresholds, ball and hole distance curves | Nick |
 | State machine, sweep logic | Grace |
-| Motion functions, driving around the ball, setup point, reading the camera, locating the ball and hole, Python GUI | Lucas |
+| Motion functions, sweep driving (lanes, U-turns, and wall corrections), driving around the ball, setup point, reading the camera, locating the ball and hole, push tuning, Python GUI, merging the code, sensor and arena measurements | Lucas |
 | Push | Simi |
 
 Dated work records are in [`progress_log.md`](progress_log.md).
