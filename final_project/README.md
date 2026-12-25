@@ -16,7 +16,7 @@ Our robot car finds a green golf ball and a pink "hole" on the floor of a walled
 |------|------|--------|
 | Sweep the arena and find the ball and hole by color | Core | Works |
 | Line up behind the ball, facing the hole | Core | Works |
-| Push the ball into the hole with a passive mechanism | Core | Works, not perfectly accurate |
+| Push the ball into the hole with a passive mechanism | Core | Works |
 | 3D hole: find the open side and push the ball in through it | Stretch | Not done |
 
 ## How it works
@@ -94,7 +94,7 @@ Values marked GUI can be changed while the robot is running.
 
 - The camera only sees the ball from about 0.18 to 0.45 m in front of the robot, so the lanes have to be close together.
 - The sweep stops after 8 lanes, which covers about half of the 3.18 × 3.35 m arena.
-- Position comes from the encoders and gyro, so small errors build up during the sweep and can make the push miss.
+- Position comes from the encoders and gyro, so small errors build up during the sweep.
 - The robot only drives around the ball in the lane where it found it. Later lanes don't check for it.
 
 ## Who did what
@@ -103,8 +103,8 @@ Values marked GUI can be changed while the robot is running.
 |------|-------|
 | Camera color thresholds, ball and hole distance curves | Nick |
 | State machine, sweep logic, receiving camera data | Grace |
-| Motion functions, locating the ball and hole, Python GUI | Lucas |
-| Setup point, push, driving around the ball | Simi |
+| Motion functions, driving around the ball, locating the ball and hole, Python GUI | Lucas |
+| Setup point, push | Simi |
 
 Dated work records are in [`progress_log.md`](progress_log.md).
 
